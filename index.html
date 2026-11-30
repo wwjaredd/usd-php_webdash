@@ -182,8 +182,18 @@ section { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .ph p, .ph li { font-style: italic; }
 .ph ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
 .ph-inline { font-style: italic; color: var(--muted); background: var(--ph-bg); border: 1px dashed var(--line-strong); border-radius: 4px; padding: 0 0.35em; white-space: nowrap; }
-.bg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-.bg-grid .ph--wide { grid-column: 1 / -1; }
+.bg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.75rem, 2vh, 1.25rem); }
+.bg-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: clamp(1rem, 2.2vh, 1.4rem) 1.3rem; min-width: 0; }
+.bg-card--wide { grid-column: 1 / -1; border-left: 4px solid var(--accent); }
+.bg-card h3 { font-size: 1.15rem; margin-bottom: 0.6rem; }
+.bg-card--wide p { max-width: 95ch; }
+.bg-card ol, .bg-card ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.92rem; line-height: 1.45; }
+.bg-card li::marker { color: var(--accent); font-weight: 700; }
+.who { margin: 0; display: grid; gap: 0.45rem; font-size: 0.92rem; line-height: 1.45; }
+.who dt { font-weight: 700; color: var(--ink); }
+.who dd { margin: 0; color: var(--text); }
+.hero__team { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); max-width: 62ch; line-height: 1.5; }
+.footer .members { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 0.15rem 1.5rem; font-size: 0.88rem; color: #F3DDE2; }
 
 /* ---------- Reading guide ---------- */
 .pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
@@ -433,6 +443,39 @@ tr.sel .bar i { background: var(--teal-deep); }
 .footer__end { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
 .footer__small { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.2); font-size: 0.85rem; color: #E9C9D0; }
 
+/* ---------- Motion (all of it sits behind prefers-reduced-motion) ---------- */
+:root { --ease-out: cubic-bezier(.2, .7, .2, 1); }
+.ticks span { transition: background-color .35s var(--ease-out); }
+.node .node__step, .node .node__label { transition: background-color .3s, color .3s; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Glossary: smooth open and close where the browser supports it */
+  .gloss { interpolate-size: allow-keywords; }
+  .gloss details::details-content { height: 0; overflow: clip; transition: height .32s var(--ease-out), content-visibility .32s allow-discrete; }
+  .gloss details[open]::details-content { height: auto; }
+  .gloss details[open] .def { animation: fade-up .35s var(--ease-out) both; }
+  .gloss .chev { transition: transform .3s var(--ease-out); }
+
+  /* Diagram */
+  .node.is-current { animation: node-pop .45s var(--ease-out); }
+  .node:not(.node--end):hover { transform: translateY(-2px); }
+  #panel-body.swap { animation: panel-in .28s var(--ease-out); }
+  .panel { transition: transform .32s var(--ease-out), visibility 0s linear .32s; }
+
+  /* Hero on load */
+  .hero h1, .hero__desc, .hero__meta, .hero__team, .hero__ctas, .ticket { animation: fade-up .7s var(--ease-out) both; }
+  .hero__desc { animation-delay: .08s; } .hero__meta, .hero__team { animation-delay: .14s; }
+  .hero__ctas { animation-delay: .2s; } .ticket { animation-delay: .28s; }
+
+  /* Reveal on scroll (only once JS has marked the page) */
+  html.rv-on .rv { opacity: 0; transform: translateY(16px); transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
+  html.rv-on .rv.in { opacity: 1; transform: none; }
+  html.rv-on .results .bar i { transition: width .9s var(--ease-out) .25s; }
+  html.rv-on .results:not(.in) .bar i { width: 0 !important; }
+}
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes panel-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes node-pop { 0% { transform: scale(1); } 40% { transform: scale(1.045); } 100% { transform: scale(1); } }
+
 /* ---------- Slides: one screen per major section, with scroll snapping ---------- */
 .slide { scroll-snap-align: start; }
 .slide--end { scroll-snap-align: end; }
@@ -454,6 +497,8 @@ tr.sel .bar i { background: var(--teal-deep); }
 
   /* Reading guide: wider cards so the three pages fit one screen */
   #guide .slide:first-child .section__head h2 { max-width: 40ch; }
+  #background .lede { max-width: 90ch; }
+  #background .section__head { margin-bottom: clamp(0.75rem, 2.4vh, 2.5rem); }
   #guide .page-card { padding: clamp(0.9rem, 2vh, 1.4rem); gap: clamp(0.5rem, 1.4vh, 1rem); }
   #guide .sketch svg { max-height: 9vh; }
   #guide .slide:first-child .section__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; align-items: end; }
@@ -498,12 +543,14 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
+  .bg-grid { grid-template-columns: minmax(0, 1fr); }
   .hero__grid, .results, .footer__grid, .sys__head { grid-template-columns: minmax(0, 1fr); }
   .pages { grid-template-columns: minmax(0, 1fr); }
   .stack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   .bg-grid, .gloss, .groups { grid-template-columns: minmax(0, 1fr); }
+  .footer .members { grid-template-columns: minmax(0, 1fr); }
   .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ticket__facts { grid-template-columns: 1fr 1fr; }
   .hero__meta { flex-direction: column; }
@@ -545,12 +592,13 @@ tr.sel .bar i { background: var(--teal-deep); }
       <h1 id="hero-title"><span class="pair">USD<span class="slash">/</span>PHP</span><br>Weekly Forecaster</h1>
       <p class="hero__desc">Weekly USD/PHP forecasts from LSTM models, refreshed automatically every Monday.</p>
       <p class="hero__meta">
-        <span class="ph-inline">[COGNATE Group 2 – member names]</span>
+        <span>COGNATE Group 2 · CPE-4103</span>
         <span class="sep" aria-hidden="true">|</span>
         <span>CpEE 403 Data Mining</span>
         <span class="sep" aria-hidden="true">|</span>
         <span>Batangas State University</span>
       </p>
+      <p class="hero__team"><span class="sr-only">Members: </span>Annessa Acar · Neil T. Catilo · John M. Delen · Kelly D-Angelo B. Gonzales · Djohn Jared F. Larios · Joshua Gabriel M. De Castro · Christian Gabriel D. Hernandez · Brent Dale A. Marasigan · Aljay Neeson E. Rabano · Brandon Ace B. Villapando</p>
       <div class="hero__ctas">
         <a class="btn btn--primary" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener noreferrer" aria-label="Open live dashboard (opens in a new tab)">Open live dashboard ↗</a>
         <a class="btn btn--ghost" href="#system">See how it works ↓</a>
@@ -573,37 +621,45 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 <!-- ================= BACKGROUND ================= -->
 <section class="section" id="background" aria-labelledby="bg-title">
-  <div class="wrap slide">
+  <div class="wrap wrap--wide slide">
     <div class="section__head">
       <p class="eyebrow">Project background</p>
       <h2 id="bg-title">Why forecast the peso every week</h2>
-      <p class="lede">Draft section. The boxes below are placeholders and will be replaced with final copy.</p>
+      <p class="lede">The USD/PHP rate moves the cost of imports and foreign-currency transactions in the Philippines. This study tests whether LSTM models, given past rates and a few economic indicators, can forecast next week better than a simple naive rule.</p>
     </div>
     <div class="bg-grid">
-      <div class="ph ph--wide">
-        <span class="ph__tag">Placeholder</span>
+      <article class="bg-card bg-card--wide">
         <h3>Problem statement</h3>
-        <p>[Problem statement – to be added]</p>
-      </div>
-      <div class="ph">
-        <span class="ph__tag">Placeholder</span>
+        <p>Currency movements may not follow consistent historical patterns, so whether an LSTM gives useful next-week USD/PHP forecasts has to be tested against a naive baseline. A second question is whether adding the 7-week moving average, Philippine and U.S. inflation, or WTI crude oil prices measurably improves on rates alone, once inputs with different release schedules are aligned so no future information leaks in.</p>
+      </article>
+      <article class="bg-card">
         <h3>Objectives</h3>
-        <ul>
-          <li>[Objective 1 – to be added]</li>
-          <li>[Objective 2 – to be added]</li>
-          <li>[Objective 3 – to be added]</li>
-        </ul>
-      </div>
-      <div class="ph">
-        <span class="ph__tag">Placeholder</span>
+        <ol>
+          <li>Collect, clean and time-align USD/PHP and the selected indicators without information leakage.</li>
+          <li>Build a naive baseline and six LSTM configurations with different input combinations.</li>
+          <li>Evaluate every model with MAE, RMSE and MAPE on one common chronological test period.</li>
+          <li>Identify the best configuration and whether the added features improve accuracy.</li>
+        </ol>
+      </article>
+      <article class="bg-card">
         <h3>Scope and limitations</h3>
-        <p>[Scope and limitations – to be added]</p>
-      </div>
-      <div class="ph ph--wide">
-        <span class="ph__tag">Placeholder</span>
+        <ul>
+          <li>USD/PHP only, forecast one week ahead.</li>
+          <li>Data from October 2016 to August 2026, subject to availability.</li>
+          <li>One naive baseline and six LSTMs, 12-week lookback.</li>
+          <li>Chronological 70:15:15 split; scalers fit on training data only.</li>
+          <li>Weekly runs reuse the trained model. No automatic retraining, and no factors outside the selected inputs.</li>
+        </ul>
+      </article>
+      <article class="bg-card">
         <h3>Significance</h3>
-        <p>[Significance – to be added]</p>
-      </div>
+        <dl class="who">
+          <div><dt>Analysts and researchers</dt><dd>Which indicators help LSTM forecasts of USD/PHP.</dd></div>
+          <div><dt>Businesses and individuals</dt><dd>A supplementary reference for short-term moves, not a guaranteed prediction.</dd></div>
+          <div><dt>Students and developers</dt><dd>A worked pipeline from data collection to a Looker Studio dashboard.</dd></div>
+          <div><dt>Future researchers</dt><dd>A base for testing other algorithms, indicators and lookback windows.</dd></div>
+        </dl>
+      </article>
     </div>
   </div>
 </section>
@@ -702,41 +758,41 @@ tr.sel .bar i { background: var(--teal-deep); }
     <h3 class="sub-h" id="glossary">Glossary<small>Plain-language definitions and how to judge each number. Select a term to expand it.</small></h3>
     <div class="gloss">
       <div>
-        <details>
+        <details name="gloss">
           <summary><span class="term">MAE</span><span class="judge">Lower is better</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>Mean absolute error: the average peso error per week.</p><p>An MAE of 0.41 means the forecast was off by about 41 centavos on a typical week.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">RMSE</span><span class="judge">Lower is better</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>Root mean squared error. Like MAE, but big misses count extra.</p><p>RMSE well above MAE means a few weeks had large misses.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">MAPE</span><span class="judge">Lower is better</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>Mean absolute percentage error: the error as a % of the exchange rate.</p><p>Useful for comparing periods when the rate level changes.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">vs naive</span><span class="judge">Negative is better</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>The model's MAE minus Model 0's MAE.</p><p>Negative means the model beat the naive forecast on average.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">Beat-naive share</span><span class="judge">Above 50% is better</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>The % of weeks a model was closer to the actual rate than Model 0.</p><p>Above 50% means it won more weeks than it lost.</p></div>
         </details>
       </div>
       <div>
-        <details>
+        <details name="gloss">
           <summary><span class="term">Directional accuracy</span><span class="judge">Above 50% is better</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>The % of weeks the model got the up or down direction right.</p><p>50% is a coin flip.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">Diebold-Mariano test</span><span class="judge">p &lt; 0.05 = real difference</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>Tests whether two models' errors differ significantly.</p><p>p &lt; 0.05 means a real difference. A larger p means the gap could be chance.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">MA7</span><span class="judge">7 weeks, not 7 days</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>The 7-week moving average of weekly rates.</p><p>It smooths the series so the model sees the recent trend.</p></div>
         </details>
-        <details>
+        <details name="gloss">
           <summary><span class="term">Carried-forward inflation</span><span class="judge">Max 2 months</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="def"><p>Inflation is published monthly and late, so the latest published month is reused.</p><p>It is reused for up to 2 months. After that, the weekly run stops instead of using stale data.</p></div>
         </details>
@@ -769,7 +825,7 @@ tr.sel .bar i { background: var(--teal-deep); }
     <div class="results" aria-labelledby="results-title">
       <div style="min-width:0">
         <h4>Test MAE by model</h4>
-        <p class="cap">Held-out test period, 77 weeks. MAE in PHP; lower is better. Bars start at 0.</p>
+        <p class="cap">Held-out test period, 77 weeks. MAE in PHP; lower is better. Bars start at 0. "All five" is USD/PHP, MA7, PH and US inflation, and WTI.</p>
         <div class="table-scroll">
           <table class="mae">
             <thead>
@@ -777,12 +833,12 @@ tr.sel .bar i { background: var(--teal-deep); }
             </thead>
             <tbody>
               <tr class="ref"><td class="model">Model 0</td><td>Naive</td><td class="r">0.3996</td><td class="r">—</td><td><div class="bar"><i style="width:66.6%"></i></div></td></tr>
-              <tr><td class="model">Model 1</td><td><span class="ph-inline">[inputs]</span></td><td class="r">0.4325</td><td class="r">+0.0329</td><td><div class="bar"><i style="width:72.1%"></i></div></td></tr>
+              <tr><td class="model">Model 1</td><td>USD/PHP only</td><td class="r">0.4325</td><td class="r">+0.0329</td><td><div class="bar"><i style="width:72.1%"></i></div></td></tr>
               <tr class="sel"><td class="model">Model 2<span class="tag-sel">Selected</span></td><td>USD/PHP + MA7</td><td class="r">0.4149</td><td class="r">+0.0153</td><td><div class="bar"><i style="width:69.2%"></i></div></td></tr>
-              <tr><td class="model">Model 3</td><td><span class="ph-inline">[inputs]</span></td><td class="r">0.4273</td><td class="r">+0.0277</td><td><div class="bar"><i style="width:71.2%"></i></div></td></tr>
-              <tr><td class="model">Model 4</td><td><span class="ph-inline">[inputs]</span></td><td class="r">0.4574</td><td class="r">+0.0578</td><td><div class="bar"><i style="width:76.2%"></i></div></td></tr>
-              <tr><td class="model">Model 5</td><td>WTI-based</td><td class="r">0.5102</td><td class="r">+0.1106</td><td><div class="bar"><i style="width:85.0%"></i></div></td></tr>
-              <tr><td class="model">Model 6</td><td><span class="ph-inline">[inputs]</span></td><td class="r">0.5044</td><td class="r">+0.1048</td><td><div class="bar"><i style="width:84.1%"></i></div></td></tr>
+              <tr><td class="model">Model 3</td><td>USD/PHP + PH inflation</td><td class="r">0.4273</td><td class="r">+0.0277</td><td><div class="bar"><i style="width:71.2%"></i></div></td></tr>
+              <tr><td class="model">Model 4</td><td>USD/PHP + US inflation</td><td class="r">0.4574</td><td class="r">+0.0578</td><td><div class="bar"><i style="width:76.2%"></i></div></td></tr>
+              <tr><td class="model">Model 5</td><td>USD/PHP + WTI</td><td class="r">0.5102</td><td class="r">+0.1106</td><td><div class="bar"><i style="width:85.0%"></i></div></td></tr>
+              <tr><td class="model">Model 6</td><td>All five inputs</td><td class="r">0.5044</td><td class="r">+0.1048</td><td><div class="bar"><i style="width:84.1%"></i></div></td></tr>
             </tbody>
           </table>
         </div>
@@ -920,7 +976,7 @@ tr.sel .bar i { background: var(--teal-deep); }
     <div>
       <h2>See this week's forecast on the live dashboard.</h2>
       <dl>
-        <dt>Team</dt><dd><span class="ph-inline">[COGNATE Group 2 – member names]</span></dd>
+        <dt>Team</dt><dd>COGNATE Group 2, CPE-4103<ul class="members"><li>Annessa Acar</li><li>Neil T. Catilo</li><li>John M. Delen</li><li>Kelly D-Angelo B. Gonzales</li><li>Djohn Jared F. Larios</li><li>Joshua Gabriel M. De Castro</li><li>Christian Gabriel D. Hernandez</li><li>Brent Dale A. Marasigan</li><li>Aljay Neeson E. Rabano</li><li>Brandon Ace B. Villapando</li></ul></dd>
         <dt>Course</dt><dd>CpEE 403 Data Mining</dd>
         <dt>School</dt><dd>Batangas State University</dd>
         <dt>Date</dt><dd><span class="ph-inline">[presentation date]</span></dd>
@@ -1362,6 +1418,7 @@ tr.sel .bar i { background: var(--teal-deep); }
     panelBody.innerHTML = n ? nodeHTML(n) : overviewHTML();
     numify(panelBody);
     if (n && n.extra === "sched") updateRun();
+    panelBody.classList.remove("swap"); void panelBody.offsetWidth; panelBody.classList.add("swap");
   }
   function openSheet(opener) {
     if (!sheetMQ.matches) return;
@@ -1488,6 +1545,25 @@ tr.sel .bar i { background: var(--teal-deep); }
   }
   var navTick = false;
   window.addEventListener("scroll", function () { if (!navTick) { navTick = true; requestAnimationFrame(function () { navTick = false; markNav(); }); } }, { passive: true });
+
+  /* ---------- Reveal on scroll ---------- */
+  (function () {
+    if (reduced || !("IntersectionObserver" in window)) return;
+    var groups = [".section__head", ".bg-grid > *", ".pages > *", ".sub-h", ".gloss > *", ".groups > *", ".results", ".board", ".stack > *", ".repo", ".footer__grid > *"];
+    var targets = [];
+    groups.forEach(function (sel) {
+      Array.prototype.forEach.call(document.querySelectorAll(sel), function (el, i) {
+        el.classList.add("rv"); el.style.setProperty("--i", Math.min(i, 9)); targets.push(el);
+      });
+    });
+    document.documentElement.classList.add("rv-on");
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    targets.forEach(function (el) { io.observe(el); });
+    /* Never leave content hidden: reveal everything if the observer is slow */
+    setTimeout(function () { targets.forEach(function (el) { var r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add("in"); }); }, 1500);
+  })();
 
   /* ---------- Init ---------- */
   numify(document.querySelector("main"));
