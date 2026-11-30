@@ -38,6 +38,7 @@
 
 * { box-sizing: border-box; }
 html {
+  /* Type scales with width and, on short screens, with height so each slide fits one screen */
   font-size: clamp(16px, 0.55vw + 11.5px, 20px);
   -webkit-text-size-adjust: 100%;
 }
@@ -432,6 +433,69 @@ tr.sel .bar i { background: var(--teal-deep); }
 .footer__end { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
 .footer__small { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.2); font-size: 0.85rem; color: #E9C9D0; }
 
+/* ---------- Slides: one screen per major section, with scroll snapping ---------- */
+.slide { scroll-snap-align: start; }
+.slide--end { scroll-snap-align: end; }
+@media (min-width: 1001px) {
+  html { font-size: clamp(14px, min(0.55vw + 11.5px, 1.85vh), 20px); scroll-snap-type: y mandatory; scroll-padding-top: var(--nav-h); }
+  .section { padding-block: 0; }
+  .slide {
+    min-height: calc(100vh - var(--nav-h));
+    display: flex; flex-direction: column; justify-content: center;
+    padding-block: clamp(1.25rem, 4vh, 3rem);
+  }
+  .slide > * { width: 100%; }
+  .hero.slide { padding-block: clamp(1.25rem, 4vh, 3rem); }
+  .slide--sub { border-top: 1px solid var(--line); }
+  .slide--sub > .sub-h:first-child { margin-top: 0; }
+  .section__head { margin-bottom: clamp(1.25rem, 3.5vh, 2.5rem); }
+  .sub-h { margin-top: clamp(1.5rem, 4.5vh, 3rem); }
+  .footer.slide { min-height: 0; }
+
+  /* Reading guide: wider cards so the three pages fit one screen */
+  #guide .slide:first-child .section__head h2 { max-width: 40ch; }
+  #guide .page-card { padding: clamp(0.9rem, 2vh, 1.4rem); gap: clamp(0.5rem, 1.4vh, 1rem); }
+  #guide .sketch svg { max-height: 9vh; }
+  #guide .slide:first-child .section__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; align-items: end; }
+  #guide .slide:first-child .section__head > .eyebrow, #guide .slide:first-child .section__head > h2 { grid-column: 1 / -1; }
+  #guide .slide:first-child .section__head .note { margin-top: 0; }
+  #guide .page-card h3 { font-size: 1.2rem; }
+  #guide .read dd { font-size: 0.92rem; line-height: 1.45; }
+  .section h2 { font-size: clamp(1.8rem, min(3.4vw, 4.6vh), 3rem); }
+  #guide .read { gap: clamp(0.5rem, 1.2vh, 0.9rem); }
+  #guide .note { padding-block: 0.8rem; font-size: 0.95rem; }
+
+  /* System design: second snap point shows the controls and the whole board */
+  .snap-anchor { scroll-snap-align: start; height: 0; }
+  .sys__head { margin-bottom: clamp(0.75rem, 2vh, 1.5rem); }
+  #system .lede { margin-top: 0.6rem; }
+  .controls { padding-block: clamp(0.4rem, 1vh, 0.7rem); margin-bottom: clamp(0.5rem, 1.2vh, 1rem); }
+  .board { padding: clamp(0.8rem, 2.2vh, 1.6rem) 2.6rem clamp(0.8rem, 2.4vh, 1.8rem) 1.6rem; --rgap: clamp(14px, 3vh, 40px); }
+  .lane + .lane { margin-top: clamp(34px, 6.4vh, 72px); }
+  .lane__head { margin-bottom: clamp(0.4rem, 1.2vh, 1rem); }
+  .node { min-height: 0; padding: 0.55rem 0.7rem 0.65rem; gap: 0.2rem; }
+  .panel { top: calc(var(--nav-h) + 80px); max-height: calc(100vh - var(--nav-h) - 96px); }
+}
+@media (min-width: 1001px) and (max-width: 1599px) {
+  .sys { grid-template-columns: minmax(0, 1fr) 270px; gap: 1rem; }
+}
+@media (min-width: 1001px) and (max-height: 800px) {
+  .board { --rgap: 12px; padding-right: 2.2rem; }
+  .lane + .lane { margin-top: 30px; }
+  .node { padding: 0.45rem 0.6rem 0.5rem; }
+  .node__label { font-size: 13.5px; }
+  .node__sub { font-size: 13px; }
+  .node__step { font-size: 11px; }
+}
+@media (max-width: 1000px) {
+  .slide--sub { padding-top: clamp(3rem, 6vw, 4.5rem); }
+  .slide--sub:last-child { padding-bottom: clamp(3.5rem, 7vw, 6.5rem); }
+  .section > .slide:first-child { padding-top: clamp(3.5rem, 7vw, 6.5rem); }
+  .section > .slide:only-child, .section > .slide:first-child:not(:last-child) { padding-bottom: 0; }
+  .section > .slide:only-child { padding-bottom: clamp(3.5rem, 7vw, 6.5rem); }
+  .section { padding-block: 0; }
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .hero__grid, .results, .footer__grid, .sys__head { grid-template-columns: minmax(0, 1fr); }
@@ -474,7 +538,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 <main id="main">
 
 <!-- ================= HERO ================= -->
-<section class="hero" id="top" aria-labelledby="hero-title">
+<section class="hero slide" id="top" aria-labelledby="hero-title">
   <div class="wrap hero__grid">
     <div>
       <p class="eyebrow">CpEE 403 Data Mining · Final project</p>
@@ -509,7 +573,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 <!-- ================= BACKGROUND ================= -->
 <section class="section" id="background" aria-labelledby="bg-title">
-  <div class="wrap">
+  <div class="wrap slide">
     <div class="section__head">
       <p class="eyebrow">Project background</p>
       <h2 id="bg-title">Why forecast the peso every week</h2>
@@ -546,11 +610,15 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 <!-- ================= READING GUIDE ================= -->
 <section class="section" id="guide" aria-labelledby="guide-title">
-  <div class="wrap">
+  <div class="wrap wrap--wide slide">
     <div class="section__head">
       <p class="eyebrow">How to read the dashboard</p>
       <h2 id="guide-title">Three pages, one question: did we beat the naive forecast?</h2>
       <p class="lede">Red lines and bars are actual USD/PHP. Teal is what the models forecast. Model 0 is the yardstick: it simply says next week equals this week.</p>
+      <div class="note">
+        <span class="note__tag">Live</span>
+        <p>A live forecast is made in advance, at least 2 days before the target week ends. Because the answer is not known yet, it is a true out-of-sample test. Page C is the backtest; Pages A and B grow every Monday.</p>
+      </div>
     </div>
 
     <div class="pages">
@@ -628,11 +696,9 @@ tr.sel .bar i { background: var(--teal-deep); }
       </article>
     </div>
 
-    <div class="note">
-      <span class="note__tag">Live</span>
-      <p>A live forecast is made in advance, at least 2 days before the target week ends. Because the answer is not known yet, it is a true out-of-sample test. Page C is the backtest; Pages A and B grow every Monday.</p>
-    </div>
+  </div>
 
+  <div class="wrap slide slide--sub">
     <h3 class="sub-h" id="glossary">Glossary<small>Plain-language definitions and how to judge each number. Select a term to expand it.</small></h3>
     <div class="gloss">
       <div>
@@ -696,6 +762,9 @@ tr.sel .bar i { background: var(--teal-deep); }
       </div>
     </div>
 
+  </div>
+
+  <div class="wrap slide slide--sub">
     <h3 class="sub-h" id="results-title">Key results</h3>
     <div class="results" aria-labelledby="results-title">
       <div style="min-width:0">
@@ -734,7 +803,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 <!-- ================= SYSTEM DESIGN ================= -->
 <section class="section" id="system" aria-labelledby="sys-title">
-  <div class="wrap wrap--wide">
+  <div class="wrap wrap--wide slide">
     <div class="sys__head">
       <div>
         <p class="eyebrow eyebrow--teal">System design and implementation</p>
@@ -749,6 +818,7 @@ tr.sel .bar i { background: var(--teal-deep); }
       </ul>
     </div>
 
+    <div class="snap-anchor" id="diagram-anchor" aria-hidden="true"></div>
     <div class="controls" role="group" aria-label="Diagram walkthrough controls">
       <div class="ctl-group">
         <button type="button" class="ctl ctl--play" id="btn-play" aria-pressed="false" aria-keyshortcuts="Space">
@@ -817,7 +887,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 <!-- ================= STACK ================= -->
 <section class="section" id="stack" aria-labelledby="stack-title">
-  <div class="wrap">
+  <div class="wrap slide">
     <div class="section__head">
       <p class="eyebrow">Tech stack and repository</p>
       <h2 id="stack-title">Built with standard, reproducible tools</h2>
@@ -845,7 +915,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 </main>
 
 <!-- ================= FOOTER ================= -->
-<footer class="footer">
+<footer class="footer slide slide--end">
   <div class="wrap footer__grid">
     <div>
       <h2>See this week's forecast on the live dashboard.</h2>
@@ -871,6 +941,7 @@ tr.sel .bar i { background: var(--teal-deep); }
   var reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
   var sheetMQ = window.matchMedia("(max-width: 1099px)");
   var hoverMQ = window.matchMedia("(hover: hover) and (pointer: fine)");
+  var snapMQ = window.matchMedia("(min-width: 1001px)");
   var reduced = reduceMQ.matches;
 
   /* ---------- Numbers in Roboto tabular ---------- */
@@ -1185,6 +1256,11 @@ tr.sel .bar i { background: var(--teal-deep); }
     var top = document.querySelector(".controls").getBoundingClientRect().bottom + 12;
     var bottom = window.innerHeight - 16;
     if (r.top >= top && r.bottom <= bottom) return;
+    if (snapMQ.matches) {
+      /* The diagram fits one screen here: snap to the controls + board view instead of nudging */
+      document.getElementById("diagram-anchor").scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+      return;
+    }
     var dy = r.top < top ? r.top - top : Math.min(r.bottom - bottom, r.top - top);
     window.scrollBy({ top: dy, behavior: reduced ? "auto" : "smooth" });
   }
@@ -1232,8 +1308,13 @@ tr.sel .bar i { background: var(--teal-deep); }
     if (!diagramOnScreen()) return;
     var onButton = tag === "BUTTON" || tag === "A" || tag === "SUMMARY";
     switch (e.key) {
-      case "ArrowRight": case "PageDown": e.preventDefault(); stepFwd(); break;
-      case "ArrowLeft": case "PageUp": e.preventDefault(); stepBack(); break;
+      /* At the last stage PageDown moves on to the next slide; before the first, PageUp goes back */
+      case "ArrowRight": case "PageDown": if (stage >= LAST) return; e.preventDefault(); stepFwd(); break;
+      case "ArrowLeft": case "PageUp":
+        if (stage < 0) return;
+        e.preventDefault();
+        if (stage === 0) resetAll(); else stepBack();
+        break;
       case "Home": e.preventDefault(); resetAll(); break;
       case " ": if (onButton) return; e.preventDefault(); playBtn.click(); break;
     }
