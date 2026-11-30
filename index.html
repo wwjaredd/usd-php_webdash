@@ -25,6 +25,7 @@
   --muted: #6B4C53;
   --line: #E7DADD;
   --line-strong: #CDB8BD;
+  --wire-todo: #A3888F;
   --red-wash: #F6E5E9;
   --teal-wash: #E3F3EF;
   --ph-bg: #F3ECEE;
@@ -67,6 +68,7 @@ code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; 
 .n, .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.skip:focus-visible { position: fixed; top: 10px; left: 10px; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; z-index: 100; background: var(--ink); color: #fff; padding: 0.6rem 1rem; border-radius: 6px; font-weight: 600; text-decoration: none; outline-color: var(--accent); }
 
 .wrap {
   max-width: 1200px;
@@ -105,7 +107,7 @@ code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; 
   border-bottom: 1px solid var(--line);
 }
 .nav__inner { display: flex; align-items: center; gap: 1.25rem; min-height: var(--nav-h); }
-.brand { display: flex; align-items: center; gap: 0.55rem; text-decoration: none; color: var(--ink); font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; min-width: 44px; text-decoration: none; color: var(--ink); font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
 .brand__mark { display: inline-flex; gap: 3px; align-items: flex-end; height: 18px; }
 .brand__mark i { display: block; width: 5px; border-radius: 1px; }
 .brand__mark i:nth-child(1) { height: 10px; background: var(--accent); }
@@ -125,6 +127,7 @@ code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; 
 .short { display: none; }
 @media (max-width: 760px) {
   .brand__text { display: none; }
+  .nav__links { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 20px; }
   .nav__inner { gap: 0.5rem; }
   .long { display: none; }
   .short { display: inline; }
@@ -153,7 +156,7 @@ section { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .ticket { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.4rem 1.5rem; }
 .ticket__label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--teal-deep); display: flex; align-items: center; gap: 0.5rem; }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 0 rgba(29,159,135,.5); }
-@media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s infinite; } }
+@media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s 4; } }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(29,159,135,.45); } 70% { box-shadow: 0 0 0 9px rgba(29,159,135,0); } 100% { box-shadow: 0 0 0 0 rgba(29,159,135,0); } }
 .ticket__when { font-size: 1.5rem; font-weight: 700; color: var(--ink); margin-top: 0.5rem; line-height: 1.2; }
 .ticket__in { color: var(--muted); margin-top: 0.25rem; font-size: 0.95rem; }
@@ -163,6 +166,7 @@ section { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .ticket__facts dd .big { font-size: 1.5rem; font-weight: 500; }
 .ticket__facts .red { color: var(--accent); }
 .ticket__facts .teal { color: var(--teal-deep); }
+.ticket__facts dd.vs { font-size: 0.85rem; font-weight: 500; color: var(--muted); margin-top: 0.2rem; }
 
 /* ---------- Placeholders ---------- */
 .ph {
@@ -219,13 +223,14 @@ section { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .group .models { font-weight: 600; color: var(--muted); margin-top: 0.15rem; }
 .group p:last-child { margin-top: 0.5rem; }
 
-.results { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1.2rem, 3vw, 2rem); }
-.results h3 { font-size: 1.35rem; margin-bottom: 0.3rem; }
+.results { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1.2rem, 3vw, 2rem); }
+.results h4 { font-size: 1.35rem; margin-bottom: 0.3rem; }
 .results .cap { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
-.table-scroll { overflow-x: auto; position: relative; }
+.table-scroll { overflow-x: auto; position: relative; background: linear-gradient(90deg, var(--surface) 30%, rgba(255,255,255,0)) left / 24px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, rgba(255,255,255,0)) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(94,18,31,.16), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(94,18,31,.16), transparent) right / 10px 100% no-repeat scroll; }
 table.mae { width: 100%; border-collapse: collapse; font-size: 0.95rem; min-width: 460px; }
-table.mae th { text-align: left; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 0.6rem 0.55rem; border-bottom: 1.5px solid var(--line-strong); }
-table.mae td { padding: 0.6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.mae th { text-align: left; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 0.5rem 0.55rem; border-bottom: 1.5px solid var(--line-strong); white-space: nowrap; }
+table.mae td:nth-child(2) { white-space: nowrap; }
+table.mae td { padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.mae th.r, table.mae td.r { text-align: right; }
 table.mae td.r { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 table.mae .model { font-weight: 700; color: var(--ink); white-space: nowrap; }
@@ -233,7 +238,7 @@ table.mae tr.sel td { background: var(--teal-wash); }
 table.mae tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--teal-deep); }
 table.mae tr.ref .model { color: var(--accent); }
 .tag-sel { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: var(--teal-deep); padding: 0.12em 0.45em; border-radius: 3px; margin-left: 0.35rem; vertical-align: 1px; }
-.bar { position: relative; height: 10px; background: var(--bg); border-radius: 2px; min-width: 80px; }
+.bar { position: relative; height: 10px; background: var(--bg); border-radius: 2px; min-width: 56px; }
 .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--line-strong); }
 tr.ref .bar i { background: var(--accent); }
 tr.sel .bar i { background: var(--teal-deep); }
@@ -262,7 +267,7 @@ tr.sel .bar i { background: var(--teal-deep); }
   border-bottom: 1px solid var(--line);
   margin-bottom: 1rem;
 }
-.ctl { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.9rem; border-radius: 6px; border: 1.5px solid var(--teal-deep); background: var(--surface); color: var(--teal-deep); font: 600 0.9rem/1 var(--font-sans); cursor: pointer; }
+.ctl { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; min-width: 44px; justify-content: center; padding: 0.55rem 0.9rem; border-radius: 6px; border: 1.5px solid var(--teal-deep); background: var(--surface); color: var(--teal-deep); font: 600 0.9rem/1 var(--font-sans); cursor: pointer; }
 .ctl:hover { background: var(--teal-wash); }
 .ctl--play { background: var(--teal-deep); color: #fff; min-width: 6.4rem; justify-content: center; }
 .ctl--play:hover { background: #0b4339; }
@@ -271,6 +276,8 @@ tr.sel .bar i { background: var(--teal-deep); }
 .stage { flex: 1; min-width: 220px; display: grid; gap: 0.35rem; }
 .stage__text { font-size: 0.95rem; color: var(--text); }
 .stage__text b { color: var(--ink); }
+.stage__text .keys { color: var(--muted); }
+@media (hover: none) { .stage__text .keys { display: none; } }
 .stage__count { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--teal-deep); font-weight: 500; }
 .ticks { display: flex; gap: 3px; height: 6px; }
 .ticks span { flex: 1; border-radius: 1px; background: var(--line); }
@@ -338,9 +345,9 @@ tr.sel .bar i { background: var(--teal-deep); }
 
 .wire { fill: none; stroke-width: 2; stroke-linecap: round; transition: stroke .3s; }
 .wire.done { stroke: var(--teal-deep); }
-.wire.todo { stroke: var(--line-strong); }
+.wire.todo { stroke: var(--wire-todo); }
 .wire.bridge { stroke-dasharray: 7 6; }
-.wire-label { font: 600 14px var(--font-sans); fill: var(--teal-deep); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; }
+.wire-label { font: 600 15px var(--font-sans); fill: var(--teal-deep); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; }
 .wire-label.todo { fill: var(--muted); }
 
 /* Panel */
@@ -442,7 +449,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 </head>
 <body>
 
-<a href="#main" class="sr-only">Skip to content</a>
+<a href="#main" class="sr-only skip">Skip to content</a>
 
 <header class="nav">
   <div class="wrap wrap--wide nav__inner">
@@ -492,7 +499,7 @@ tr.sel .bar i { background: var(--teal-deep); }
       <p class="ticket__in" id="next-run-in">GitHub Actions cron <code>17 22 * * 0</code> (UTC)</p>
       <dl class="ticket__facts">
         <div><dt>Selected model</dt><dd class="teal"><span class="big">Model 2</span><br>USD/PHP + MA7</dd></div>
-        <div><dt>Test MAE</dt><dd class="teal"><span class="big">0.4149</span><br>PHP per week</dd></div>
+        <div><dt>Test MAE</dt><dd class="teal"><span class="big">0.4149</span><br>PHP per week</dd><dd class="vs">Naive: 0.3996</dd></div>
         <div><dt>Lookback window</dt><dd><span class="big">12</span> weeks</dd></div>
         <div><dt>Test period</dt><dd class="red"><span class="big">77</span> weeks</dd></div>
       </dl>
@@ -692,7 +699,7 @@ tr.sel .bar i { background: var(--teal-deep); }
     <h3 class="sub-h" id="results-title">Key results</h3>
     <div class="results" aria-labelledby="results-title">
       <div style="min-width:0">
-        <h3>Test MAE by model</h3>
+        <h4>Test MAE by model</h4>
         <p class="cap">Held-out test period, 77 weeks. MAE in PHP; lower is better. Bars start at 0.</p>
         <div class="table-scroll">
           <table class="mae">
@@ -712,7 +719,7 @@ tr.sel .bar i { background: var(--teal-deep); }
         </div>
       </div>
       <div style="min-width:0">
-        <h3>Takeaways</h3>
+        <h4>Takeaways</h4>
         <ul class="takeaways" style="margin-top:0.9rem">
           <li class="lead">Weekly USD/PHP behaves close to a random walk, so the naive baseline is hard to beat.</li>
           <li><strong>Model 2 was selected.</strong> Lowest error among the LSTMs, 55.8% directional accuracy, and it beat Model 0 in 50.6% of test weeks.</li>
@@ -744,21 +751,21 @@ tr.sel .bar i { background: var(--teal-deep); }
 
     <div class="controls" role="group" aria-label="Diagram walkthrough controls">
       <div class="ctl-group">
-        <button type="button" class="ctl ctl--play" id="btn-play" aria-pressed="false">
+        <button type="button" class="ctl ctl--play" id="btn-play" aria-pressed="false" aria-keyshortcuts="Space">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z"/></svg><span class="lbl" id="play-label">Play</span>
         </button>
-        <button type="button" class="ctl" id="btn-back" aria-label="Previous stage">
+        <button type="button" class="ctl" id="btn-back" aria-label="Back one stage" aria-keyshortcuts="ArrowLeft PageUp">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h2v11H3zM14 2.5v11L6 8z"/></svg><span class="lbl">Back</span>
         </button>
-        <button type="button" class="ctl" id="btn-step" aria-label="Next stage">
+        <button type="button" class="ctl" id="btn-step" aria-label="Step to next stage" aria-keyshortcuts="ArrowRight PageDown">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5v11L10 8zM11 2.5h2v11h-2z"/></svg><span class="lbl">Step</span>
         </button>
-        <button type="button" class="ctl" id="btn-reset" aria-label="Reset to overview">
+        <button type="button" class="ctl" id="btn-reset" aria-label="Reset to overview" aria-keyshortcuts="Home">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 1-5.2 3.7l1.9.7A3.5 3.5 0 1 0 8 4.5V7L4.5 3.5 8 0z"/></svg><span class="lbl">Reset</span>
         </button>
       </div>
       <div class="stage">
-        <p class="stage__text" id="stage-text" aria-live="polite"><b>Overview</b> · Press Play, or Step to go one stage at a time.</p>
+        <p class="stage__text" id="stage-text" aria-live="polite"><b>Overview</b> · Press Play, or Step to go one stage at a time.<span class="keys"> Clicker and ← → keys work too.</span></p>
         <div class="ticks" id="ticks" aria-hidden="true"></div>
       </div>
       <p class="rm-note" id="rm-note" hidden>Reduced motion is on, so packets do not move. Steps are numbered; use Step to advance.</p>
@@ -770,7 +777,7 @@ tr.sel .bar i { background: var(--teal-deep); }
           <svg class="wires" id="wires" role="img" aria-label="Arrows connecting each step to the next. A dashed arrow labeled trained once, reused weekly links Saved model artifacts (A9) to Load saved models (B5).">
             <defs>
               <marker id="arrow-done" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#115D50"/></marker>
-              <marker id="arrow-todo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#CDB8BD"/></marker>
+              <marker id="arrow-todo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A3888F"/></marker>
               <filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3.2"/></filter>
             </defs>
             <g id="wire-g"></g>
@@ -796,7 +803,7 @@ tr.sel .bar i { background: var(--teal-deep); }
       </div>
 
       <div class="scrim" id="scrim"></div>
-      <aside class="panel" id="panel" aria-labelledby="panel-title" aria-live="polite">
+      <aside class="panel" id="panel" aria-labelledby="panel-title">
         <button type="button" class="ctl panel__close" id="panel-close" aria-label="Close details">Close</button>
         <div id="panel-body">
           <p class="panel__eyebrow">Overview</p>
@@ -1113,7 +1120,7 @@ tr.sel .bar i { background: var(--teal-deep); }
     var p = el("path", { d: d, "class": "wire" + (bridge ? " bridge" : "") });
     wireG.appendChild(p);
     var pkt = el("g", { "class": "pkt", opacity: "0" });
-    pkt.appendChild(el("circle", { r: "8", fill: "#30D9BA", opacity: "0.75", filter: "url(#glow)" }));
+    pkt.appendChild(el("circle", { r: "8", fill: "#30D9BA", opacity: "0.4" }));
     pkt.appendChild(el("circle", { r: "4", fill: "#1D9F87" }));
     pkt.appendChild(el("circle", { r: "1.6", fill: "#FFFFFF" }));
     pktG.appendChild(pkt);
@@ -1152,7 +1159,7 @@ tr.sel .bar i { background: var(--teal-deep); }
     });
     if (bridgeLabel) bridgeLabel.setAttribute("class", "wire-label" + (connDone(conns[conns.length - 1]) ? "" : " todo"));
     var st = document.getElementById("stage-text");
-    if (stage < 0) st.innerHTML = "<b>Overview</b> · Press Play, or Step to go one stage at a time.";
+    if (stage < 0) st.innerHTML = "<b>Overview</b> · Press Play, or Step to go one stage at a time." + (hoverMQ.matches ? "<span class=\"keys\"> Clicker and ← → keys work too.</span>" : "");
     else {
       var n = ORDER[stage];
       st.innerHTML = '<span class="stage__count">Stage ' + (stage + 1) + " of " + ORDER.length + "</span> · " + (n.lane === "A" ? "Lane A" : "Lane B") + " · <b>" + n.title + "</b>";
@@ -1170,7 +1177,16 @@ tr.sel .bar i { background: var(--teal-deep); }
       else transit = null;
     } else transit = null;
     if (opts.panel !== false) showPanel(stage < 0 ? null : ORDER[stage]);
+    if (opts.follow && stage >= 0) follow(ORDER[stage].el);
     ensureLoop();
+  }
+  function follow(node) {
+    var r = node.getBoundingClientRect();
+    var top = document.querySelector(".controls").getBoundingClientRect().bottom + 12;
+    var bottom = window.innerHeight - 16;
+    if (r.top >= top && r.bottom <= bottom) return;
+    var dy = r.top < top ? r.top - top : Math.min(r.bottom - bottom, r.top - top);
+    window.scrollBy({ top: dy, behavior: reduced ? "auto" : "smooth" });
   }
 
   /* ---------- Playback ---------- */
@@ -1187,19 +1203,41 @@ tr.sel .bar i { background: var(--teal-deep); }
     playTimer = setTimeout(function () {
       if (!playing) return;
       if (stage >= LAST) { setPlaying(false); return; }
-      goTo(stage + 1);
+      goTo(stage + 1, { follow: true });
       if (stage >= LAST) { setPlaying(false); return; }
       schedule();
-    }, reduced ? 3200 : 2400);
+    }, 4500);
   }
   playBtn.addEventListener("click", function () {
     if (playing) { setPlaying(false); return; }
-    if (stage < 0 || stage >= LAST) goTo(0);
+    if (stage < 0 || stage >= LAST) goTo(0, { follow: true });
     setPlaying(true);
   });
-  document.getElementById("btn-step").addEventListener("click", function () { setPlaying(false); goTo(stage >= LAST ? LAST : stage + 1); setPlaying(false); });
-  document.getElementById("btn-back").addEventListener("click", function () { setPlaying(false); goTo(stage <= 0 ? 0 : stage - 1); });
-  document.getElementById("btn-reset").addEventListener("click", function () { setPlaying(false); goTo(-1); });
+  function stepFwd() { setPlaying(false); goTo(stage >= LAST ? LAST : stage + 1, { follow: true }); }
+  function stepBack() { setPlaying(false); goTo(stage <= 0 ? 0 : stage - 1, { follow: true }); }
+  function resetAll() { setPlaying(false); goTo(-1); }
+  document.getElementById("btn-step").addEventListener("click", stepFwd);
+  document.getElementById("btn-back").addEventListener("click", stepBack);
+  document.getElementById("btn-reset").addEventListener("click", resetAll);
+  /* Presenter keys: work only while the diagram fills most of the screen */
+  function diagramOnScreen() {
+    var r = board.getBoundingClientRect();
+    var vis = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+    return vis > Math.min(r.height, window.innerHeight) * 0.5;
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || panel.classList.contains("is-open")) return;
+    var a = document.activeElement, tag = a && a.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (a && a.isContentEditable)) return;
+    if (!diagramOnScreen()) return;
+    var onButton = tag === "BUTTON" || tag === "A" || tag === "SUMMARY";
+    switch (e.key) {
+      case "ArrowRight": case "PageDown": e.preventDefault(); stepFwd(); break;
+      case "ArrowLeft": case "PageUp": e.preventDefault(); stepBack(); break;
+      case "Home": e.preventDefault(); resetAll(); break;
+      case " ": if (onButton) return; e.preventDefault(); playBtn.click(); break;
+    }
+  });
 
   /* ---------- Panel ---------- */
   var panel = document.getElementById("panel"), panelBody = document.getElementById("panel-body"), scrim = document.getElementById("scrim");
@@ -1281,7 +1319,7 @@ tr.sel .bar i { background: var(--teal-deep); }
       if (n.kind !== "end") openSheet(n.el);
     });
     n.el.addEventListener("pointerenter", function () {
-      if (!hoverMQ.matches || sheetMQ.matches) return;
+      if (!hoverMQ.matches || sheetMQ.matches || stage >= 0) return;
       clearTimeout(hoverTimer);
       hoverTimer = setTimeout(function () { showPanel(n); }, 140);
     });
@@ -1289,8 +1327,8 @@ tr.sel .bar i { background: var(--teal-deep); }
   });
   board.addEventListener("pointerleave", function () {
     clearTimeout(hoverTimer);
-    if (!hoverMQ.matches || sheetMQ.matches) return;
-    hoverTimer = setTimeout(function () { showPanel(stage < 0 ? null : ORDER[stage]); }, 250);
+    if (!hoverMQ.matches || sheetMQ.matches || stage >= 0) return;
+    hoverTimer = setTimeout(function () { showPanel(null); }, 250);
   });
 
   /* ---------- Packet animation ---------- */
