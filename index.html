@@ -39,7 +39,7 @@
 * { box-sizing: border-box; }
 html {
   /* Type scales with width and, on short screens, with height so each slide fits one screen */
-  font-size: clamp(16px, 0.55vw + 11.5px, 20px);
+  font-size: clamp(17px, 0.6vw + 12px, 22px);
   -webkit-text-size-adjust: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -194,6 +194,7 @@ section { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .who dd { margin: 0; color: var(--text); }
 .hero__team { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); max-width: 62ch; line-height: 1.5; }
 .footer .members { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 0.15rem 1.5rem; font-size: 0.88rem; color: #F3DDE2; }
+.footer .members li { white-space: nowrap; }
 
 /* ---------- Reading guide ---------- */
 .pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
@@ -234,6 +235,7 @@ section { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .group .models { font-weight: 600; color: var(--muted); margin-top: 0.15rem; }
 .group p:last-child { margin-top: 0.5rem; }
 
+.wrap--results { max-width: 1480px; }
 .results { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1.2rem, 3vw, 2rem); }
 .results h4 { font-size: 1.35rem; margin-bottom: 0.3rem; }
 .results .cap { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
@@ -297,7 +299,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 .ticks span.cur { background: var(--teal-deep); }
 .rm-note { font-size: 0.85rem; color: var(--muted); width: 100%; }
 
-.sys { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 1.5rem; align-items: start; }
+.sys { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; align-items: start; }
 .board-scroll { min-width: 0; }
 .board {
   position: relative;
@@ -337,8 +339,8 @@ tr.sel .bar i { background: var(--teal-deep); }
 .node:hover { border-color: var(--teal-deep); }
 .node__step { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; padding: 0.15em 0.45em; border-radius: 3px; border: 1.5px solid var(--teal-deep); color: var(--teal-deep); line-height: 1.2; }
 .node--data .node__step { border-color: var(--accent); color: var(--accent); }
-.node__label { font-size: clamp(14px, 0.82rem, 16px); font-weight: 700; color: var(--ink); line-height: 1.22; overflow-wrap: break-word; }
-.node__sub { font-size: clamp(14px, 0.75rem, 15px); color: var(--muted); line-height: 1.25; }
+.node__label { font-size: clamp(15px, 0.85rem, 19px); font-weight: 700; color: var(--ink); line-height: 1.22; overflow-wrap: break-word; }
+.node__sub { font-size: clamp(14px, 0.78rem, 17px); color: var(--muted); line-height: 1.25; }
 .node.is-done .node__step { background: var(--teal-deep); color: #fff; }
 .node--data.is-done .node__step { background: var(--accent); color: #fff; }
 .node.is-current { border-color: var(--teal-deep); border-width: 2px; box-shadow: 0 0 0 5px rgba(48,217,186,.35); }
@@ -358,7 +360,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 .wire.done { stroke: var(--teal-deep); }
 .wire.todo { stroke: var(--wire-todo); }
 .wire.bridge { stroke-dasharray: 7 6; }
-.wire-label { font: 600 15px var(--font-sans); fill: var(--teal-deep); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; }
+.wire-label { font: 600 16px var(--font-sans); fill: var(--teal-deep); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; }
 .wire-label.todo { fill: var(--muted); }
 
 /* Panel */
@@ -480,7 +482,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 .slide { scroll-snap-align: start; }
 .slide--end { scroll-snap-align: end; }
 @media (min-width: 1001px) {
-  html { font-size: clamp(14px, min(0.55vw + 11.5px, 1.85vh), 20px); scroll-snap-type: y mandatory; scroll-padding-top: var(--nav-h); }
+  html { font-size: clamp(15px, min(0.6vw + 12px, 2.05vh), 22px); scroll-snap-type: y mandatory; scroll-padding-top: var(--nav-h); }
   .section { padding-block: 0; }
   .slide {
     min-height: calc(100vh - var(--nav-h));
@@ -499,16 +501,22 @@ tr.sel .bar i { background: var(--teal-deep); }
   #guide .slide:first-child .section__head h2 { max-width: 40ch; }
   #background .lede { max-width: 90ch; }
   #background .section__head { margin-bottom: clamp(0.75rem, 2.4vh, 2.5rem); }
-  #guide .page-card { padding: clamp(0.9rem, 2vh, 1.4rem); gap: clamp(0.5rem, 1.4vh, 1rem); }
-  #guide .sketch svg { max-height: 9vh; }
-  #guide .slide:first-child .section__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; align-items: end; }
+  .bg-card ol, .bg-card ul, .who { font-size: 0.88rem; }
+  #guide .page-card { padding: clamp(0.8rem, 1.8vh, 1.3rem) clamp(0.9rem, 2vh, 1.4rem); gap: clamp(0.4rem, 1.1vh, 0.8rem); }
+  #guide .slide:first-child .lede, #background .lede { font-size: 1.05rem; }
+  .bg-card--wide p { font-size: 0.94rem; }
+  #guide .sketch svg { max-height: 8vh; }
+  #guide .slide:first-child .section__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 3rem; align-items: end; }
   #guide .slide:first-child .section__head > .eyebrow, #guide .slide:first-child .section__head > h2 { grid-column: 1 / -1; }
   #guide .slide:first-child .section__head .note { margin-top: 0; }
   #guide .page-card h3 { font-size: 1.2rem; }
-  #guide .read dd { font-size: 0.92rem; line-height: 1.45; }
+  #guide .read dd { font-size: 0.88rem; line-height: 1.42; }
+  #guide .sketch { position: relative; padding-bottom: 0.6rem; }
+  #guide .sketch figcaption { position: absolute; right: 0.6rem; bottom: 0.35rem; margin: 0; }
+  #guide .read dt { font-size: 0.7rem; }
   .section h2 { font-size: clamp(1.8rem, min(3.4vw, 4.6vh), 3rem); }
   #guide .read { gap: clamp(0.5rem, 1.2vh, 0.9rem); }
-  #guide .note { padding-block: 0.8rem; font-size: 0.95rem; }
+  #guide .note { padding-block: 0.7rem; font-size: 0.88rem; }
 
   /* System design: second snap point shows the controls and the whole board */
   .snap-anchor { scroll-snap-align: start; height: 0; }
@@ -525,12 +533,13 @@ tr.sel .bar i { background: var(--teal-deep); }
   .sys { grid-template-columns: minmax(0, 1fr) 270px; gap: 1rem; }
 }
 @media (min-width: 1001px) and (max-height: 800px) {
+  #background .eyebrow { display: none; }
   .board { --rgap: 12px; padding-right: 2.2rem; }
   .lane + .lane { margin-top: 30px; }
   .node { padding: 0.45rem 0.6rem 0.5rem; }
-  .node__label { font-size: 13.5px; }
-  .node__sub { font-size: 13px; }
-  .node__step { font-size: 11px; }
+  .node__label { font-size: 14.5px; }
+  .node__sub { font-size: 13.5px; }
+  .node__step { font-size: 12px; }
 }
 @media (max-width: 1000px) {
   .slide--sub { padding-top: clamp(3rem, 6vw, 4.5rem); }
@@ -539,6 +548,14 @@ tr.sel .bar i { background: var(--teal-deep); }
   .section > .slide:only-child, .section > .slide:first-child:not(:last-child) { padding-bottom: 0; }
   .section > .slide:only-child { padding-bottom: clamp(3.5rem, 7vw, 6.5rem); }
   .section { padding-block: 0; }
+}
+
+@media (min-width: 1001px) and (max-height: 740px) {
+  .board { --rgap: 10px; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  .lane + .lane { margin-top: 26px; }
+  .lane__head { margin-bottom: 0.3rem; }
+  .node { padding: 0.35rem 0.55rem 0.4rem; }
+  .node__sub { font-size: 13px; }
 }
 
 /* ---------- Responsive ---------- */
@@ -820,7 +837,7 @@ tr.sel .bar i { background: var(--teal-deep); }
 
   </div>
 
-  <div class="wrap slide slide--sub">
+  <div class="wrap wrap--results slide slide--sub">
     <h3 class="sub-h" id="results-title">Key results</h3>
     <div class="results" aria-labelledby="results-title">
       <div style="min-width:0">
