@@ -1,0 +1,1415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Peso Ledger · System &amp; results</title>
+<meta name="description" content="How the USD/PHP Weekly Forecaster works, drawn as a coin machine from data sources to the live dashboard, plus the analysis that is not on the dashboard. CpEE 403 Data Mining final project, Batangas State University, Alangilan.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600&family=Roboto+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ink:#5E121F; --accent:#9F1D35; --coral:#D82F4E;
+  --teal-deep:#115D50; --teal:#1D9F87; --mint:#30D9BA; --paper:#F8F4F5;
+  --muted:#7A3A47;                     /* ink tint for secondary text, 7.6:1 on paper */
+  --rule:rgba(94,18,31,.15);           /* ledger hairline */
+  --rule-strong:rgba(94,18,31,.45);
+  --guide:rgba(94,18,31,.055);         /* 12-column guide lines */
+  --wash:rgba(94,18,31,.035);
+  --bar-default:rgba(94,18,31,.55);  /* 3.5:1 on paper: meets non-text contrast */
+  --f-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --f-text:"DM Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --f-mono:"Roboto Mono", ui-monospace, Consolas, "Courier New", monospace;
+  --gut:clamp(16px, 4vw, 72px);
+  --gap:clamp(12px, 1.5vw, 28px);
+  --hdr:110px;                         /* set by JS to the sticky header height */
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-text);font-size:1.1875rem;line-height:1.55;overflow-x:clip;font-optical-sizing:auto}
+@media (min-width:1600px){body{font-size:1.2812rem}}
+@media (max-width:640px){body{font-size:1.0625rem}}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;font-optical-sizing:auto;margin:0;color:var(--ink);text-wrap:balance}
+p,dd,li,figcaption{text-wrap:pretty}
+::selection{background:rgba(29,159,135,.3);color:var(--ink)}
+html{scrollbar-color:var(--ink) var(--paper)}
+p{margin:0 0 1em}
+img,svg{display:block;max-width:100%}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums lining-nums}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--ink);color:var(--paper);padding:10px 14px;text-decoration:none;border-radius:2px}
+.skip:focus{top:12px}
+
+/* ---- Links: hairline underline at rest, solid underline draws in L→R on hover ---- */
+a{color:inherit}
+.ul{color:var(--accent);text-decoration:underline;text-decoration-color:rgba(159,29,53,.35);text-decoration-thickness:1px;text-underline-offset:.18em;
+  background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .35s ease}
+.ul:hover,.ul:focus-visible{background-size:100% 1.5px;text-decoration-color:transparent}
+
+/* ---- Buttons: rectangular, ink outline that fills on hover ---- */
+.btn{display:inline-flex;align-items:center;gap:.45em;min-height:44px;padding:.55em 1.05em;border:1.5px solid var(--ink);border-radius:2px;
+  background:transparent;color:var(--ink);font:500 1rem/1.2 var(--f-text);letter-spacing:.01em;text-decoration:none;cursor:pointer;
+  transition:background-color .2s ease,color .2s ease,border-color .2s ease;white-space:nowrap}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.btn-accent:hover{background:var(--ink);border-color:var(--ink)}
+.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.btn[aria-disabled="true"]:hover{background:transparent;color:var(--ink)}
+.btn-sm{min-height:36px;font-size:0.875rem;padding:.4em .8em}
+
+/* ---- Masthead (scrolls away) ---- */
+.masthead{background:var(--ink);color:var(--paper)}
+.masthead .wrap{display:flex;justify-content:space-between;align-items:center;gap:6px 24px;flex-wrap:wrap;padding-block:13px}
+.mast-name{margin:0;font-size:0.9375rem;line-height:1.3}
+.mast-name b{font-family:var(--f-display);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.mast-name span{color:var(--mint);letter-spacing:.02em}
+.mast-issue{margin:0;font-family:var(--f-mono);font-size:0.8125rem;letter-spacing:.04em}
+.double-rule{height:5px;margin-top:3px;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+
+/* ---- Sticky header: navigation + ticker ---- */
+.nav{position:sticky;top:0;z-index:41;background:var(--paper);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;padding-block:13px}
+.nav-links{display:flex;gap:6px 30px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.nav-links a{display:inline-block;padding:8px 0;font-weight:500;font-size:1.0625rem;text-decoration:none;color:var(--ink);
+  background:linear-gradient(currentColor,currentColor) 0 calc(100% - 4px)/0 2px no-repeat;transition:background-size .35s ease}
+.nav-links a:hover{background-size:100% 2px}
+.nav-links a[aria-current="page"]{background-size:100% 2px}
+.nav-links .sym{font-family:var(--f-display);color:var(--accent);margin-right:.2em}
+.nav-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+.ticker{position:sticky;top:var(--navh,62px);z-index:40;background:var(--paper);display:flex;align-items:stretch;border-bottom:1px solid var(--rule);font-family:var(--f-mono);font-size:0.875rem;letter-spacing:.03em;min-height:38px}
+.ticker-label{flex:none;display:flex;align-items:center;padding:0 14px 0 var(--gut);border-right:1px solid var(--rule);
+  font:700 0.75rem/1.2 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ticker-view{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;padding-inline:12px;background:var(--paper)}
+.ticker-view::before,.ticker-view::after{content:"";position:absolute;top:0;bottom:0;width:40px;z-index:1;pointer-events:none}
+.ticker-view::before{left:0;background:linear-gradient(90deg,var(--paper),rgba(248,244,245,0))}
+.ticker-view::after{right:0;background:linear-gradient(270deg,var(--paper),rgba(248,244,245,0))}
+.ticker-track{display:flex;width:max-content;animation:tick 70s linear infinite}
+.ticker-set{display:flex;align-items:center;gap:22px;padding-right:22px;white-space:nowrap;text-transform:uppercase}
+.ticker-set b{font-weight:600}
+.ticker-set .sep{color:var(--accent)}
+.ticker-set a{color:var(--teal-deep);font-weight:600;text-decoration:underline;text-decoration-color:rgba(17,93,80,.35);text-underline-offset:.2em}
+.ticker-set a:hover{text-decoration-color:currentColor}
+.ticker:hover .ticker-track,.ticker:focus-within .ticker-track,.ticker.is-paused .ticker-track{animation-play-state:paused}
+.ticker-btn{flex:none;border:0;border-left:1px solid var(--rule);background:transparent;color:var(--ink);font:500 0.75rem var(--f-mono);letter-spacing:.08em;
+  text-transform:uppercase;padding:0 var(--gut) 0 14px;cursor:pointer;min-width:44px}
+.ticker-btn:hover{background:var(--ink);color:var(--paper)}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media (max-width:760px){.ticker-label .lg{display:none}}
+/* Small or short screens: only the nav stays pinned; very short screens pin nothing */
+@media (max-width:760px),(max-height:620px){.ticker{position:relative;top:auto}}
+@media (max-height:480px){.nav{position:relative}}
+@media (max-width:640px){.nav .wrap{padding-block:7px}.nav-actions .long{display:none}}
+@media (min-width:641px){.nav-actions .short{display:none}}
+/* Reduced motion: the ticker rests as a static, wrapped strip */
+@media (prefers-reduced-motion:reduce){
+  .ticker-track{animation:none;width:auto}
+  .ticker-set{flex-wrap:wrap;white-space:normal;row-gap:2px;padding-block:6px}
+  .ticker-set[aria-hidden="true"],.ticker-btn{display:none}
+  .ticker-view::before,.ticker-view::after{display:none}
+}
+
+/* ---- Ledger grid ---- */
+.wrap{max-width:1760px;margin-inline:auto;padding-inline:var(--gut);position:relative}
+main.wrap{overflow-x:clip}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap)}
+.guides{position:absolute;inset:0 var(--gut);display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap);pointer-events:none;z-index:0}
+.guides span{border-left:1px solid var(--guide)}
+.guides span:last-child{border-right:1px solid var(--guide)}
+.sec{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;
+  min-height:calc(100vh - var(--hdr));min-height:calc(100svh - var(--hdr));scroll-margin-top:var(--hdr);
+  border-top:1px solid var(--rule);padding-block:clamp(40px,7vh,96px)}
+.sec:first-of-type{border-top:0}
+.sec-head{margin-bottom:clamp(28px,4.5vh,60px);align-items:start}
+.sec-no{grid-column:1/3;margin:0;font-family:var(--f-display);font-weight:600;font-size:clamp(1.75rem,1rem + 1.5vw,2.875rem);line-height:1;color:var(--accent);
+  font-variant-numeric:lining-nums;padding-top:.15em}
+.sec-titles{grid-column:3/13}
+h2{font-size:clamp(2rem,1.2rem + 1.9vw,3.125rem);line-height:1.08;letter-spacing:-.012em;max-width:24ch}
+h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.005em}
+.main{grid-column:3/10}
+.aside{grid-column:10/13}
+.full{grid-column:3/13}
+.lede{font-size:1.12em;max-width:56ch}
+.main p{max-width:64ch}
+
+/* Sidenotes: margin column, italic, thin rule */
+.note{margin:0 0 1.2em;padding-top:.55em;border-top:1px solid var(--rule-strong);font:italic 400 1rem/1.5 var(--f-text);color:var(--muted);max-width:36ch}
+.note .n{font:normal 600 0.75rem var(--f-mono);color:var(--accent);margin-right:.45em;font-style:normal}
+
+/* Stamps */
+.stamp{display:inline-block;transform:rotate(-2deg);border:2px solid currentColor;outline:1px solid currentColor;outline-offset:2px;
+  padding:.32em .6em .28em;font:700 0.75rem/1 var(--f-text);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:var(--ink);background:transparent}
+.stamp-ref{color:var(--ink)}
+.stamp-comp{color:var(--teal-deep);border-color:var(--teal);outline-color:var(--teal)}
+.stamp-exp{color:var(--accent);border-color:var(--coral);outline-color:var(--coral)}
+
+/* Pull figures */
+.pull{margin:0}
+.pull .fig{display:block;font-family:var(--f-display);font-weight:600;font-size:clamp(3.5rem,1.6rem + 5vw,8rem);line-height:.92;letter-spacing:-.025em;
+  font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
+.pull figcaption,.pull .cap{display:block;margin-top:.7em;padding-top:.6em;border-top:1px solid var(--rule-strong);font-size:.88em;line-height:1.45;color:var(--muted);max-width:34ch}
+
+/* Charts */
+.chart-title{margin:0 0 10px;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.takeaway{margin:12px 0 0;font-style:italic;color:var(--muted);max-width:52ch}
+.chart{margin:0}
+.chart svg{width:100%;height:auto;overflow:visible}
+
+/* Placeholders */
+.ph{border:1.5px dashed var(--rule-strong);background:var(--wash);border-radius:2px;padding:20px 22px;color:var(--muted)}
+.ph h3{margin:0 0 .6em;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.ph p{margin:0;font-style:italic}
+
+/* Footer */
+.foot{position:relative;z-index:1;border-top:4px double var(--ink);padding-block:48px 64px}
+.foot-grid{row-gap:28px;align-items:end}
+.foot-id{grid-column:1/7;font-size:1rem;color:var(--muted)}
+.foot-id strong{display:block;color:var(--ink);font-family:var(--f-display);font-weight:600;font-size:1.5rem;margin-bottom:6px}
+.foot-id p{margin:0 0 .3em}
+.foot-act{grid-column:7/13;display:flex;flex-direction:column;align-items:flex-end;gap:18px}
+.foot-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.foot-next{font-family:var(--f-display);font-weight:600;font-size:clamp(1.625rem,1rem + 1.4vw,2.5rem);line-height:1.1;text-decoration:none;color:var(--ink);
+  background:linear-gradient(currentColor,currentColor) 0 100%/0 2px no-repeat;transition:background-size .35s ease;padding-bottom:4px}
+.foot-next:hover,.foot-next:focus-visible{background-size:100% 2px}
+
+/* Presentation dots */
+.dots{position:fixed;right:max(8px,calc(var(--gut) / 2 - 14px));top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.dots button{position:relative;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:transparent;cursor:pointer}
+.dots button::before{content:"";width:9px;height:9px;border:1.5px solid var(--ink);border-radius:50%;background:var(--paper);transition:height .25s ease,background-color .25s ease}
+.dots button[aria-current="true"]::before{background:var(--ink);height:20px;border-radius:5px}
+.dots .lbl{position:absolute;right:32px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--paper);border:1px solid var(--ink);border-radius:2px;
+  padding:3px 8px;font:500 0.75rem var(--f-mono);color:var(--ink);opacity:0;pointer-events:none;transition:opacity .15s}
+.dots button:hover .lbl,.dots button:focus-visible .lbl{opacity:1}
+
+/* Responsive collapse */
+@media (max-width:1099px){
+  .guides{display:none}
+  .grid>*{grid-column:1/-1 !important}
+  .sec-no{font-size:1.375rem;margin-bottom:10px;padding-top:0}
+  .aside{margin-top:8px}
+  .note{max-width:60ch}
+  .foot-act{align-items:flex-start}
+  .foot-btns{justify-content:flex-start}
+}
+@media (max-width:899px){.dots{display:none}}
+@media (max-width:640px){
+  .nav .wrap{gap:4px 16px}
+  .nav-links{gap:2px 18px}
+  .nav-links a{font-size:0.9375rem}
+  .btn{font-size:0.875rem;min-height:40px;padding:.45em .8em}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}}
+
+/* ==========================================================================
+   PAGE 2 — System & results
+   ========================================================================== */
+:root{ --brass:#B8893B; --brass-hi:#E3C77E; --brass-rim:#8A6421; }
+.p2-head h1{font-size:clamp(2.75rem,1.2rem + 5vw,5.75rem);line-height:1.0;letter-spacing:-.022em;max-width:17ch;margin-bottom:.35em}
+.p2-head .dek{font-size:clamp(1.25rem,1rem + .55vw,1.6875rem);line-height:1.45;max-width:46ch;margin-bottom:1.4em}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:4px double var(--ink);border-bottom:1px solid var(--ink);margin:0 0 clamp(24px,4vh,44px)}
+.stats>div{padding:16px clamp(12px,1.2vw,22px) 18px;border-left:1px solid var(--rule)}
+.stats>div:first-child{border-left:0;padding-left:0}
+.stats .v{display:block;font-family:var(--f-mono);font-weight:500;font-size:clamp(1.875rem,1rem + 1.6vw,3.125rem);line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stats .k{display:block;margin-top:8px;font-size:.82em;color:var(--muted);line-height:1.35}
+.toc{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 28px;font-size:.95em}
+.toc a{text-decoration:none;color:var(--ink);background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .35s ease}
+.toc a:hover,.toc a:focus-visible{background-size:100% 1.5px}
+.toc b{font-family:var(--f-display);font-weight:600;color:var(--accent);margin-right:.3em}
+@media (max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats>div{border-left:0;padding-left:0;border-top:1px solid var(--rule)}.stats>div:nth-child(-n+2){border-top:0}.stats>div:nth-child(even){padding-left:14px;border-left:1px solid var(--rule)}}
+
+/* Click-to-reveal terms */
+.term{font:inherit;color:inherit;background:none;border:0;padding:0 .05em;margin:0;cursor:pointer;display:inline;text-align:inherit;
+  text-decoration:underline dotted var(--ink);text-decoration-thickness:1.5px;text-underline-offset:.24em;border-radius:1px}
+.term::after{content:"+";font:600 .68em var(--f-mono);color:var(--accent);margin-left:.12em;vertical-align:.4em;font-style:normal}
+.term[aria-expanded="true"]{background:rgba(29,159,135,.16)}
+.term[aria-expanded="true"]::after{content:"−"}
+.term:hover{text-decoration-style:solid}
+.term-card{display:block;margin:.6em 0 1em;max-width:60ch;padding:.6em 0 .2em;border-top:1px solid var(--rule-strong);background:var(--paper);
+  font:italic 400 1rem/1.5 var(--f-text);color:var(--muted);text-align:left}
+.term-card b{display:block;font:normal 600 1.05rem/1.25 var(--f-display);color:var(--ink);margin-bottom:.2em}
+.term-card.is-margin{position:absolute;z-index:25;margin:0;max-width:none;padding:.6em .8em .7em;border:1px solid var(--rule-strong);border-top:2px solid var(--ink)}
+dd .term-card,li .term-card{font-size:.95rem}
+
+/* 02 coin machine */
+.mach-sec .sec-head{margin-bottom:clamp(14px,2vh,28px)}
+.mach-intro{grid-column:3/11;margin:0 0 14px;color:var(--muted);max-width:70ch}
+.mach{grid-column:1/13;min-width:0}
+.mach svg{display:block;width:100%;height:auto;margin-inline:auto}
+.mach.is-wide svg{max-height:calc(100svh - var(--hdr) - 110px)}
+.mach.is-stack svg{max-width:560px}
+.mach svg text{font-family:var(--f-text);fill:var(--ink)}
+/* The machine body: one plain dark field; stations stay on paper, pipes read light on dark */
+.mx-body{fill:var(--ink);stroke:var(--ink);stroke-width:1.5}
+.mach svg > text,.mach svg > text tspan{fill:var(--paper) !important}
+.mach svg > text.mx-sub,.mach svg > text .mx-sub{fill:rgba(248,244,245,.78) !important}
+.mx-rivet{fill:rgba(248,244,245,.55)}
+.mx-title{font-weight:700;font-size:14px;letter-spacing:.12em}
+.mx-sub{font-size:14px;font-style:italic;fill:var(--muted) !important}
+.mx-small{font-size:12px;fill:var(--muted) !important}
+.mx-halo{paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.tube-out{fill:none;stroke:var(--paper);stroke-linecap:round;stroke-linejoin:round}
+.tube-in{fill:none;stroke:#E9DDE0;stroke-linecap:round;stroke-linejoin:round}
+.pneu-out{fill:none;stroke:var(--mint);stroke-linecap:round;stroke-linejoin:round}
+.pneu-in{fill:none;stroke:var(--teal-deep);stroke-linecap:round;stroke-linejoin:round}
+.pneu-lab{font-size:12px;font-style:italic;fill:var(--mint) !important}
+.stn{cursor:pointer;outline:none}
+.stn-box{fill:var(--paper);stroke:var(--ink);stroke-width:1.5;transition:stroke .25s ease,stroke-width .25s ease}
+.stn .lamp{fill:var(--paper);stroke:var(--ink);stroke-width:1.2;transition:fill .25s ease}
+.stn.is-active .stn-box{stroke:var(--teal);stroke-width:3}
+.stn.is-active .lamp{fill:var(--mint);stroke:var(--teal-deep)}
+.stn.is-reject .lamp{fill:var(--coral);stroke:var(--accent)}
+.stn.is-sel .stn-box{stroke:var(--teal-deep);stroke-width:2.5}
+.stn:focus-visible .stn-box{stroke:var(--teal-deep);stroke-width:3;stroke-dasharray:6 3}
+.badge circle{fill:var(--ink)}
+.badge text{font:600 12px var(--f-mono);fill:var(--paper) !important}
+.stn-lab{font-weight:600;font-size:15.5px}
+.art *{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.art text{stroke:none;fill:var(--ink);font:500 11px var(--f-mono)}
+.art .ink{fill:var(--ink)}
+.art .bin.full,.art .slot.full{fill:rgba(29,159,135,.35)}
+.art .bulb.lit{fill:var(--mint);stroke:var(--teal-deep)}
+.art .screen.lit{fill:rgba(48,217,186,.18)}
+.mx-stamp rect{fill:none;stroke-width:1.5}
+.mx-stamp text{font:700 10px var(--f-text);letter-spacing:.12em}
+.mx-stamp.man rect{stroke:var(--ink)}.mx-stamp.man text{fill:var(--ink)}
+.mx-stamp.auto rect{stroke:var(--teal)}.mx-stamp.auto text{fill:var(--teal-deep)}
+.tray rect{fill:var(--paper);stroke:var(--coral);stroke-width:1.5}
+.tray text{fill:var(--paper) !important;font-size:12px}
+.tray .t1{font-weight:700;letter-spacing:.1em}
+.cal rect{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+.cal .band{fill:var(--ink)}
+.cal text{font:700 16px var(--f-mono);fill:var(--ink)}
+.coin{pointer-events:none}
+.receipt{fill:var(--paper);stroke:var(--ink);stroke-width:1.2}
+
+/* Machine controls (ledger-style buttons) and status readout */
+.mach-ctrl{grid-column:1/13;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.ctl{font:500 0.8125rem/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;min-height:38px;padding:.5em .8em;border-radius:2px}
+.ctl[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.seg{display:inline-flex}
+.seg .ctl:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.seg .ctl+.ctl{margin-left:-1.5px;border-top-left-radius:0;border-bottom-left-radius:0}
+.readout{margin:0 0 0 auto;font:500 0.9375rem/1.3 var(--f-mono);color:var(--ink)}
+.readout.is-stop{color:var(--accent);font-weight:600}
+@media (max-width:1099px){.readout{margin-left:0;flex-basis:100%}}
+
+/* Pipe through each station */
+.band{fill:rgba(94,18,31,.075)}
+.wall,.ring{fill:none;stroke:var(--ink);stroke-width:1.5}
+.cal .band2{fill:var(--ink)}
+.stn-lab .no{font-family:var(--f-mono);fill:var(--accent) !important}
+.stn .hint{display:none;font:600 11.5px var(--f-text);letter-spacing:.04em;fill:var(--teal-deep) !important}
+.stn.is-active .hint{display:inline}
+.mach.is-stack .stn-lab{font-size:19px}
+.mach.is-stack .stn .hint{font-size:14px}
+.mach.is-stack .mx-title,.mach.is-stack .mx-sub{font-size:16px}
+.stn:hover .stn-box{stroke:var(--teal);stroke-width:2}
+.art .fillp{fill:transparent;stroke:none}
+.art .fillp.lit{fill:rgba(29,159,135,.35)}
+.dlink{cursor:pointer}
+.dlink text{fill:var(--mint) !important;font-weight:600;font-size:14px;text-decoration:underline}
+
+/* Explanation card: opens on click, one at a time */
+.mach-wrap{grid-column:1/13;position:relative;min-width:0}
+.leader{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:4}
+.leader{display:none}
+.callout{position:relative;margin-top:18px;background:var(--paper);border:1px solid var(--ink);border-top:4px solid var(--teal);opacity:0;transition:opacity .2s ease}
+.callout.is-on{opacity:1}
+.callout[hidden]{display:none}
+.call-body{padding:18px clamp(16px,2vw,28px) 22px}
+.call-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;padding-bottom:12px;margin-bottom:6px;border-bottom:1px solid var(--rule)}
+.call-head h3{display:flex;gap:.5em;align-items:baseline;font-size:clamp(1.4rem,1rem + .8vw,1.9rem);line-height:1.15;margin:0}
+.call-head h3:focus{outline:none}
+.call-head h3 .no{font:600 .85rem var(--f-mono);color:var(--accent)}
+.call-nav{display:flex;flex-wrap:wrap;gap:8px}
+.call-nav .ctl[disabled]{opacity:.4;cursor:not-allowed}
+.call-nav .ctl[disabled]:hover{background:transparent;color:var(--ink)}
+.callout .parts{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(18px,2.4vw,40px)}
+.callout .parts>div{padding-top:10px}
+.callout .parts>div+div{border-left:1px solid var(--rule);padding-left:clamp(18px,2.4vw,40px)}
+.callout dt{font:700 0.6875rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.callout dd{margin:0;font-size:1rem;line-height:1.6;max-width:62ch}
+.callout .btn-sm{margin-top:16px}
+@media (max-width:1099px){.callout .parts{grid-template-columns:1fr}.callout .parts>div+div{border-left:0;padding-left:0;border-top:1px solid var(--rule);margin-top:12px;padding-top:12px}}
+@media (max-width:1099px){.mach-intro{grid-column:1/-1}}
+
+/* 03 results pointer */
+.results .pointer{grid-column:3/12;padding:22px 0 26px;border-top:4px double var(--ink);border-bottom:1px solid var(--ink)}
+.results .pointer h2{font-size:clamp(2.25rem,1.2rem + 3vw,4.25rem);max-width:18ch;margin-bottom:.35em}
+.results .pointer p{font-size:clamp(1.125rem,1rem + .4vw,1.5rem);max-width:48ch;margin-bottom:1.1em}
+
+/* 04 beyond the dashboard */
+.beyond-intro{grid-column:3/11;margin:0 0 clamp(20px,3vh,32px)}
+.tune-chart,.shap-chart{grid-column:3/10}
+.tune-aside{grid-column:10/13}
+.legend{display:flex;gap:6px 20px;flex-wrap:wrap;margin:0 0 6px;font:500 0.875rem var(--f-mono);color:var(--ink)}
+.legend i{display:inline-block;width:22px;height:10px;margin-right:7px;vertical-align:middle}
+.sw-ref{background:var(--ink)}.sw-comp{background:var(--teal)}.sw-exp{background:var(--coral)}.sw-def{background:var(--bar-default)}
+.legend i.sw-naive{height:0;border-top:2px dashed var(--ink)}
+.shap-text{grid-column:3/10;margin-bottom:clamp(20px,3vh,32px)}
+.miss-text{grid-column:3/10}
+.miss-figs{grid-column:3/13;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:clamp(20px,3vh,36px)}
+.miss-figs .pull+.pull{border-left:1px solid var(--rule);padding-left:clamp(16px,2vw,40px)}
+.weeks{grid-column:3/10;list-style:none;margin:clamp(20px,3vh,32px) 0 0;padding:0;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.weeks li{padding:12px 14px;border-left:1px solid var(--rule);font:500 1rem/1.3 var(--f-mono)}
+.weeks li:first-child{border-left:0;padding-left:0}
+.weeks li span{display:block;font:700 0.6875rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+@media (max-width:760px){.weeks{grid-template-columns:repeat(2,minmax(0,1fr))}.weeks li:nth-child(3){border-left:0;padding-left:0}.miss-figs{grid-template-columns:1fr}.miss-figs .pull+.pull{border-left:0;padding-left:0}}
+.limits{list-style:none;margin:0;padding:0;counter-reset:l}
+.limits li{counter-increment:l;display:grid;grid-template-columns:56px minmax(0,1fr);padding:16px 0;border-top:1px solid var(--rule);font-size:1.06em}
+.limits li:first-child{border-top:4px double var(--ink)}
+.limits li:last-child{border-bottom:1px solid var(--ink)}
+.limits li::before{content:counter(l,decimal-leading-zero);font:600 0.9375rem/1.9 var(--f-mono);color:var(--accent)}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+
+<header class="masthead-block">
+  <div class="masthead">
+    <div class="wrap">
+      <p class="mast-name"><b>The Peso Ledger</b> · <span>USD/PHP Weekly Forecaster</span></p>
+      <p class="mast-issue">Vol. 1 · Defense edition · <span data-site="defenseDate">[defense date]</span></p>
+    </div>
+  </div>
+  <div class="double-rule" aria-hidden="true"></div>
+</header>
+
+<nav class="nav" id="siteHead" aria-label="Site">
+    <div class="wrap">
+      <ul class="nav-links">
+        <li><a href="index.html"><span class="sym">01</span> Project &amp; guide</a></li>
+        <li><a href="system.html" aria-current="page"><span class="sym">02</span> System &amp; results</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-accent btn-sm" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener"><span class="long">Open live dashboard</span><span class="short">Dashboard</span> <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="repo" href="#" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+      </div>
+    </div>
+</nav>
+<div class="ticker" id="ticker" role="region" aria-label="About the system">
+    <div class="ticker-label">The system<span class="lg">&nbsp;· at a glance</span></div>
+    <div class="ticker-view"><div class="ticker-track" id="tickerTrack"></div></div>
+    <button class="ticker-btn" id="tickerBtn" type="button">Pause</button>
+</div>
+
+<main id="content" class="wrap">
+  <div class="guides" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+  <!-- 01 HEADER -->
+  <section class="sec p2-head" id="top" data-sec data-no="01" data-title="System & results" aria-labelledby="h-top">
+    <div class="grid">
+      <p class="sec-no" aria-hidden="true">01</p>
+      <div class="sec-titles">
+        <h1 id="h-top">How the system works, and what we found.</h1>
+        <p class="dek">Seven models, a <button type="button" class="term" data-term="naive" aria-expanded="false">naive baseline</button> and six <button type="button" class="term" data-term="lstm" aria-expanded="false">LSTM</button> networks, trained once in Google Colab. A weekly run on <button type="button" class="term" data-term="actions" aria-expanded="false">GitHub Actions</button> every Monday and Thursday at 9:00 AM PHT publishes the results to a Google Sheet and the Looker Studio dashboard.</p>
+        <div class="stats">
+          <div><span class="v">4</span><span class="k">data sources</span></div>
+          <div><span class="v">517</span><span class="k">weekly observations (Oct 2016 – Aug 2026)</span></div>
+          <div><span class="v">498</span><span class="k">twelve-week windows</span></div>
+          <div><span class="v">7</span><span class="k">models</span></div>
+          <div><span class="v">2</span><span class="k">runs a week</span></div>
+        </div>
+        <ul class="toc" aria-label="On this page">
+          <li><a href="#machine"><b>02</b>Architecture</a></li>
+          <li><a href="#results"><b>03</b>The results</a></li>
+          <li><a href="#beyond"><b>04</b>Beyond the dashboard</a></li>
+          <li><a href="#limits"><b>04d</b>Limitations</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 ARCHITECTURE: THE COIN MACHINE -->
+  <section class="sec mach-sec" id="machine" data-sec data-no="02" data-title="Architecture" aria-labelledby="h-mach">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">02</p>
+      <div class="sec-titles">
+        <h2 id="h-mach">Architecture: drop in a coin, get a forecast.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <p class="mach-intro">Data enters the hopper at the top. The left chamber trains the models once; the right chamber runs every Monday and Thursday and reuses them. Press Play to send the coin through, or Step one station at a time. Click any station to read what happens there.</p>
+      <div class="mach-ctrl" id="machCtrl" role="toolbar" aria-label="Machine controls">
+        <button type="button" class="btn ctl" id="cPlay" aria-label="Play the animation">▶ Play</button>
+        <button type="button" class="btn ctl" id="cBack" aria-label="Back one station">‹ Back</button>
+        <button type="button" class="btn ctl" id="cStep" aria-label="Step to the next station">Step ›</button>
+        <button type="button" class="btn ctl" id="cRestart" aria-label="Restart from station 0">↺ Restart</button>
+        <span class="seg" role="group" aria-label="Which run to show">
+          <button type="button" class="btn ctl" id="cTrain" aria-pressed="true" aria-label="Start from the training run">Training run</button><button type="button" class="btn ctl" id="cWeek" aria-pressed="false" aria-label="Start from the weekly run">Weekly run</button>
+        </span>
+        <button type="button" class="btn ctl" id="cBad" aria-label="Drop a bad coin into the weekly run">Drop a bad coin</button>
+        <p class="readout" id="cRead" aria-live="polite">00 / 12 · Data sources</p>
+      </div>
+      <div class="mach-wrap" id="machWrap">
+        <div class="mach" id="mach"></div>
+        <svg class="leader" aria-hidden="true" focusable="false"><line id="leaderLine" x1="0" y1="0" x2="0" y2="0"/></svg>
+        <aside class="callout term-inline" id="stCall" aria-labelledby="stCallH" hidden></aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 RESULTS POINTER -->
+  <section class="sec results" id="results" data-sec data-no="03" data-title="The results" aria-labelledby="h-res">
+    <div class="grid">
+      <p class="sec-no" aria-hidden="true">03</p>
+      <div class="pointer">
+        <h2 id="h-res">The headline results are on the dashboard.</h2>
+        <p>Model Accuracy (page B) and How the models were tested (page C).</p>
+        <a class="btn btn-accent" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 BEYOND THE DASHBOARD · a  WHAT TUNING DID -->
+  <section class="sec" id="beyond" data-sec data-no="04" data-title="Beyond the dashboard" aria-labelledby="h-tune">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">04</p>
+      <div class="sec-titles">
+        <h2 id="h-tune">Beyond the dashboard: what tuning did.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <p class="beyond-intro lede">Four things the dashboard does not show: how tuning changed the models, what they actually learned, where they miss, and what the system cannot do yet.</p>
+      <figure class="tune-chart chart">
+        <p class="chart-title">Test MAE, default vs tuned · 3-seed mean · PHP</p>
+        <div class="legend" aria-hidden="true"><span><i class="sw-def"></i>Default</span><span><i class="sw-comp"></i>Tuned</span><span><i class="sw-naive"></i>Model 0 (0.3996)</span></div>
+        <div id="chartTune"></div>
+        <figcaption class="takeaway">Tuning helped every model, most of all the inflation models.</figcaption>
+      </figure>
+      <div class="tune-aside">
+        <p class="note"><span class="n">1</span>Optuna: 30 TPE trials and 3 seeds per model. Bars show the 3-seed mean test MAE.</p>
+        <p class="note"><span class="n">2</span>The dashed line marks Model 0's test MAE (0.3996), the bar every model has to clear.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04b WHAT THE MODELS LEARNED -->
+  <section class="sec" id="learned" data-sec data-no="04b" data-title="What the models learned" aria-labelledby="h-shap">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">04b</p>
+      <div class="sec-titles">
+        <h2 id="h-shap">What the models actually learned.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <p class="shap-text lede">The models lean on last week's rate: 52–76% of each prediction comes from the most recent week. MA7 was the only added input with a real share (about 28% in Model 2); inflation contributed under 1% in Models 3 and 4.</p>
+      <figure class="shap-chart chart">
+        <p class="chart-title">Share of each prediction from the latest week (t−1) · SHAP · %</p>
+        <div class="legend" aria-hidden="true"><span><i class="sw-comp"></i>Comparable</span><span><i class="sw-exp"></i>Experimental</span></div>
+        <div id="chartShap"></div>
+        <figcaption class="takeaway">Every model leans hardest on the most recent week.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 04c WHERE THE MODELS MISS -->
+  <section class="sec" id="miss" data-sec data-no="04c" data-title="Where the models miss" aria-labelledby="h-miss">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">04c</p>
+      <div class="sec-titles">
+        <h2 id="h-miss">Where the models miss.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <p class="miss-text lede">Every model underestimated the rate on average while USD/PHP climbed from about ₱57 to ₱62. The worst errors fell on the same four weeks for all models (weeks ending 22 Jun 2025, 3 Aug 2025, 15 Mar 2026, 3 May 2026), when the rate jumped ₱1.04–₱1.52 in a single week; in normal weeks it moved about ₱0.35.</p>
+      <div class="miss-figs">
+        <figure class="pull">
+          <span class="fig">₱1.04–₱1.52</span>
+          <figcaption>the single-week jump in each of the four worst weeks</figcaption>
+        </figure>
+        <figure class="pull">
+          <span class="fig"><span data-count="0.35" data-dec="2" data-pre="₱">₱0.35</span></span>
+          <figcaption>about how far the rate moved in a normal week</figcaption>
+        </figure>
+      </div>
+      <ol class="weeks" aria-label="The four worst weeks for every model">
+        <li><span>Week ending</span>22 Jun 2025</li>
+        <li><span>Week ending</span>3 Aug 2025</li>
+        <li><span>Week ending</span>15 Mar 2026</li>
+        <li><span>Week ending</span>3 May 2026</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 04d LIMITATIONS -->
+  <section class="sec" id="limits" data-sec data-no="04d" data-title="Limitations" aria-labelledby="h-lim">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">04d</p>
+      <div class="sec-titles">
+        <h2 id="h-lim">Limitations: what the system does not do yet.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <ol class="main limits">
+        <li>Inflation is matched by calendar month in training.</li>
+        <li>One chronological split.</li>
+        <li>Few live weeks scored so far.</li>
+        <li>Three sources are updated manually in Google Sheets.</li>
+        <li>No news or policy events in the inputs.</li>
+      </ol>
+      <div class="aside">
+        <p class="note"><span class="n">3</span>How many live weeks have been scored so far is on dashboard page B, Model Accuracy.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap grid foot-grid">
+    <div class="foot-id">
+      <strong><span data-site="team">COGNATE Group 2</span></strong>
+      <p data-site="members">[member names]</p>
+      <p><span data-site="course">CpEE 403 Cognate Elective 3 (Data Mining)</span> · <span data-site="school">Batangas State University, Alangilan</span></p>
+      <p class="mono" data-site="defenseDate">[defense date]</p>
+    </div>
+    <div class="foot-act">
+      <div class="foot-btns">
+        <a class="btn btn-sm" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="repo" href="#" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+      </div>
+      <a class="foot-next" href="index.html"><span aria-hidden="true">←</span> Project &amp; guide</a>
+    </div>
+  </div>
+</footer>
+
+<ol class="dots" id="dots" aria-label="Sections"></ol>
+
+<script>
+/* ==========================================================================
+   EDIT BEFORE THE DEFENSE — project details. Keep identical in both pages.
+   The site holds no live numbers: those are on the dashboard.
+   ========================================================================== */
+const SITE = {
+  dashboardUrl: "https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28",
+  repoUrl: "[repo URL]",
+  defenseDate: "[defense date]",
+  team: "COGNATE Group 2", members: "[member names]",
+  course: "CpEE 403 Cognate Elective 3 (Data Mining)", school: "Batangas State University, Alangilan"
+};
+
+/* ---------- Shared behaviour (identical in both pages) ---------- */
+const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+(function bindSite(){
+  document.querySelectorAll("[data-site]").forEach(el => { const v = SITE[el.dataset.site]; if (v !== undefined) el.textContent = v; });
+  document.querySelectorAll('[data-link="dashboard"]').forEach(a => a.href = SITE.dashboardUrl);
+  const repoOk = /^https?:\/\//.test(SITE.repoUrl);
+  document.querySelectorAll('[data-link="repo"]').forEach(a => {
+    if (repoOk) a.href = SITE.repoUrl;
+    else { a.removeAttribute("href"); a.removeAttribute("target"); a.setAttribute("aria-disabled", "true"); a.title = "Repository link coming soon"; }
+  });
+
+  /* Evergreen ticker: nothing in it changes week to week */
+  const items = [
+    "Runs every Monday &amp; Thursday", "<b>09:00 PHT</b>", "<b>4</b> data sources", "<b>7</b> models", "<b>517</b> weeks of history"
+  ];
+  const link = (tab) => '<a href="' + SITE.dashboardUrl + '" target="_blank" rel="noopener"' + (tab ? "" : ' tabindex="-1"') + '>Live numbers on the dashboard ↗</a>';
+  const set = tab => items.map(t => "<span>" + t + "</span>").join('<span class="sep" aria-hidden="true">·</span>') +
+    '<span class="sep" aria-hidden="true">·</span><span>' + link(tab) + '</span><span class="sep" aria-hidden="true">·</span>';
+  const track = document.getElementById("tickerTrack");
+  if (track) track.innerHTML = '<div class="ticker-set">' + set(true) + '</div><div class="ticker-set" aria-hidden="true">' + set(false) + "</div>";
+  const tk = document.getElementById("ticker"), btn = document.getElementById("tickerBtn");
+  if (btn) btn.addEventListener("click", () => {
+    const p = tk.classList.toggle("is-paused");
+    btn.textContent = p ? "Play" : "Pause";
+  });
+})();
+
+/* Header height → scroll offsets */
+const head = document.getElementById("siteHead"), tickerEl = document.getElementById("ticker");
+const pinned = el => el && getComputedStyle(el).position === "sticky" ? el.offsetHeight : 0;
+function hdrH(){ return pinned(head) + pinned(tickerEl); }
+function setHdr(){
+  const r = document.documentElement.style;
+  r.setProperty("--navh", head.offsetHeight + "px");
+  r.setProperty("--hdr", hdrH() + "px");
+}
+setHdr(); window.addEventListener("resize", setHdr);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHdr);
+
+/* Presentation mode: section dots + PageUp/PageDown/←/→ */
+(function presentation(){
+  const secs = Array.from(document.querySelectorAll("[data-sec]"));
+  const dots = document.getElementById("dots");
+  const btns = secs.map((s, i) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button";
+    const label = (s.dataset.no || String(i + 1).padStart(2, "0")) + " " + (s.dataset.title || "");
+    b.setAttribute("aria-label", "Go to " + label);
+    b.innerHTML = '<span class="lbl" aria-hidden="true">' + label + "</span>";
+    b.addEventListener("click", () => jump(s.offsetTop - hdrH() + 1));
+    li.appendChild(b); dots.appendChild(li); return b;
+  });
+  const hdr = hdrH;
+  function current(){
+    const y = window.scrollY + hdr() + 8; let c = 0;
+    secs.forEach((s, i) => { if (s.offsetTop <= y) c = i; });
+    return c;
+  }
+  function mark(){ const c = current(); btns.forEach((b, i) => b.setAttribute("aria-current", i === c ? "true" : "false")); }
+  function jump(top){ window.scrollTo({ top: Math.max(0, top), behavior: REDUCE ? "auto" : "smooth" }); }
+  function step(dir){
+    const c = current(), s = secs[c], view = window.innerHeight - hdr();
+    const top = s.offsetTop - hdr(), bottom = s.offsetTop + s.offsetHeight;
+    if (dir > 0){
+      if (bottom > window.scrollY + window.innerHeight + 40) jump(Math.min(window.scrollY + view * 0.85, bottom - window.innerHeight));
+      else if (secs[c + 1]) jump(secs[c + 1].offsetTop - hdr() + 1);
+      else jump(document.documentElement.scrollHeight);
+    } else {
+      if (window.scrollY > top + 40) jump(Math.max(top + 1, window.scrollY - view * 0.85));
+      else if (secs[c - 1]) jump(secs[c - 1].offsetTop - hdr() + 1);
+    }
+  }
+  document.addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === "PageDown" || e.key === "ArrowRight"){ e.preventDefault(); step(1); }
+    else if (e.key === "PageUp" || e.key === "ArrowLeft"){ e.preventDefault(); step(-1); }
+  });
+  let raf = 0;
+  window.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); }, { passive:true });
+  mark();
+})();
+
+/* Count-up pull figures: <span data-count="0.35" data-dec="2" data-pre="₱" data-suf=""> */
+(function countUp(){
+  const els = document.querySelectorAll("[data-count]");
+  if (!els.length) return;
+  const fmt = (el, v) => (el.dataset.pre || "") + v.toFixed(+el.dataset.dec || 0) + (el.dataset.suf || "");
+  /* Screen readers always get the final value; the animated digits are visual only */
+  els.forEach(el => {
+    const sr = document.createElement("span");
+    sr.className = "sr-only"; sr.textContent = fmt(el, parseFloat(el.dataset.count));
+    el.after(sr); el.setAttribute("aria-hidden", "true");
+  });
+  if (REDUCE || !("IntersectionObserver" in window)) return;
+  const finish = () => els.forEach(el => { el.dataset.done = "1"; el.textContent = fmt(el, parseFloat(el.dataset.count)); });
+  window.addEventListener("beforeprint", finish);
+  /* Only figures below the fold start from zero */
+  els.forEach(el => { if (el.getBoundingClientRect().top > window.innerHeight) el.textContent = fmt(el, 0); else el.dataset.done = "1"; });
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    if (en.target.dataset.done) return;
+    en.target.dataset.done = "1";
+    const el = en.target, end = parseFloat(el.dataset.count), t0 = performance.now(), dur = 1400;
+    (function f(t){ const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(el, end * e); if (k < 1) requestAnimationFrame(f); })(t0);
+  }), { threshold: 0.6 });
+  els.forEach(el => io.observe(el));
+})();
+
+/* ---------- Page 2 only ---------- */
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ===== Click-to-reveal terms ===== */
+const TERMS = {
+  lstm:     ["LSTM", "A type of neural network built for sequences; it reads the 12 past weeks in order and keeps a memory of what mattered."],
+  naive:    ["Naive baseline", "A forecast that simply repeats last week's close; the benchmark every model must beat."],
+  lookback: ["Lookback window", "How many past weeks a model sees per forecast; here, 12."],
+  chrono:   ["Chronological split", "Dividing the data by time instead of at random, so the models are always tested on weeks that came after the ones they learned from."],
+  leakage:  ["Data leakage", "When information from the future slips into training, making results look better than they really are."],
+  minmax:   ["MinMax scaling", "Rescaling each input to a 0–1 range using the minimum and maximum of the training period only."],
+  optuna:   ["Optuna / TPE", "A tool that searches for good model settings; TPE learns from earlier trials which settings look promising and tries those next."],
+  hyper:    ["Hyperparameters", "Settings chosen before training, such as layers, units, dropout, learning rate and batch size."],
+  early:    ["Early stopping", "Training stops when validation error has not improved for 10 epochs, and the best weights are kept."],
+  seed:     ["Seed", "The random starting point of training; repeating with three seeds checks that results are not luck."],
+  shap:     ["SHAP", "Splits each prediction into how much each input and each past week pushed it up or down."],
+  lime:     ["LIME", "Explains one prediction by fitting a simple straight-line model around that single case."],
+  dm:       ["Diebold-Mariano test", "A statistical test of whether two sets of forecast errors really differ."],
+  residual: ["Residual / bias", "Residual = actual minus forecast; a positive average (bias) means the model tends to forecast too low."],
+  artifact: ["Model artifact", "The files saved after training (model.keras, scalers.pkl, config.json) that the weekly run loads."],
+  actions:  ["GitHub Actions / cron schedule", "GitHub's automation service; a cron schedule tells it to run the pipeline every Monday and Thursday at 9:00 AM PHT."],
+  guard:    ["Guard", "An automatic check that stops the run if the data is incomplete, stale or invalid."],
+  carried:  ["Carried-forward inflation", "When the latest month is not published yet, the last published value is reused for up to two months; after that the run stops."],
+  coreset:  ["Core set / all-input set", "The 12-week input without oil prices (Models 0–4) and with oil prices (Models 5–6). Oil data arrives later, so the two sets can end on different weeks."],
+  advance:  ["Made in advance", "A forecast created at least two days before its target week ends; only these count toward live accuracy."],
+  eia:      ["EIA API", "The U.S. Energy Information Administration's data service, used to fetch WTI oil prices automatically."],
+  latency:  ["Latency", "How long one forecast takes to compute; here about 0.1 seconds per model."]
+};
+const termify = s => s.replace(/\[\[(\w+)\|([^\]]+)\]\]/g, (m, k, t) => '<button type="button" class="term" data-term="' + k + '" aria-expanded="false">' + t + "</button>");
+
+(function terms(){
+  let open = null, uid = 0;
+  function close(){ if (!open) return; open.btn.setAttribute("aria-expanded", "false"); open.btn.removeAttribute("aria-describedby"); open.card.remove(); open = null; }
+  function marginBox(){
+    const g = document.querySelectorAll(".guides span");
+    if (g.length < 12) return null;
+    const a = g[9].getBoundingClientRect(), b = g[11].getBoundingClientRect();
+    return a.width ? { left:a.left, right:b.right } : null;
+  }
+  function show(btn){
+    const T = TERMS[btn.dataset.term]; if (!T) return;
+    const card = document.createElement("span");
+    card.className = "term-card"; card.id = "term-card-" + (++uid); card.setAttribute("role", "note");
+    card.innerHTML = "<b>" + esc(T[0]) + "</b>" + esc(T[1]);
+    btn.setAttribute("aria-controls", card.id); btn.setAttribute("aria-expanded", "true");
+    const host = btn.closest("p, dd, li") || btn.parentElement;
+    const m = marginBox(), sec = btn.closest(".sec");
+    const inline = true;   /* readability first: definitions always open in the flow, below their paragraph */
+    btn.setAttribute("aria-describedby", card.id);
+    if (inline){ if (host.tagName === "P") host.after(card); else host.appendChild(card); }
+    else {
+      sec.appendChild(card);
+      const sr = sec.getBoundingClientRect(), br = btn.getBoundingClientRect();
+      card.classList.add("is-margin");
+      card.style.left = (m.left - sr.left) + "px";
+      card.style.width = (m.right - m.left) + "px";
+      card.style.top = (br.top - sr.top - 8) + "px";
+    }
+    open = { btn, card };
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".term");
+    if (b){ const same = open && open.btn === b; close(); if (!same) show(b); return; }
+    if (open && !e.target.closest(".term-card")) close();
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && open){ const b = open.btn; close(); b.focus(); } });
+  window.addEventListener("resize", close);
+})();
+
+/* ===== Stations: names and explanations ===== */
+const STATIONS = [
+  { n:0, name:"Data sources",
+    what:"Four series enter the system. Daily USD/PHP reference rates and monthly Philippine inflation come from the Bangko Sentral ng Pilipinas, monthly U.S. inflation from Trading Economics, and daily WTI crude oil spot prices (Cushing, Oklahoma) from the U.S. Energy Information Administration. No free public API was available for the first three, so they are kept in Google Sheets and updated by hand; WTI is fetched automatically through the [[eia|EIA API]].",
+    why:"The exchange rate is both the main input and the value being predicted; the other three are candidate signals whose usefulness the project tested instead of assuming.",
+    out:"Raw daily and monthly records from October 2016 onward." },
+  { n:1, name:"Clean & validate",
+    what:"The BSP sheet is published as a calendar (one block per year, days as rows, months as columns), so it is first unfolded into one row per day. Dates are standardized and values converted to numbers. Of 3,622 calendar days, 1,209 have no rate: 1,036 weekend days and 173 weekday holidays. These are removed, never filled in. The checks also look for duplicate dates, conflicting values and non-positive rates (none found). Both inflation series have all 119 months; two unpublished U.S. months at the end are set aside. WTI has 2,481 trading days with no gaps, including the real negative price of −$36.98 on 20 April 2020, which is kept because it happened.",
+    why:"Filling missing days with guesses would invent prices that never existed and quietly bias the model.",
+    out:"Clean daily and monthly tables (2,413 valid USD/PHP days)." },
+  { n:2, name:"Weekly close + MA7",
+    what:"Days are grouped into Monday-to-Sunday weeks and each week keeps its last available rate, its closing rate. WTI is treated the same way. Only complete weeks are kept. The 7-week moving average is the mean of the current close and the six before it, so the first six weeks have none. Each week receives the inflation value of the calendar month it ends in. The four series are joined week by week into one table, and the value to predict for each week is the following week's close.",
+    why:"The project forecasts one number per week, so every input must line up on the same weekly calendar. Note: matching inflation by calendar month means the training data may use a month's figure a few weeks before it was actually released; the weekly run avoids this.",
+    out:"517 weeks × 7 columns, from the week ending 9 October 2016 to 30 August 2026." },
+  { n:3, name:"Split & scale",
+    what:"Each training example is a [[lookback|12-week window]] paired with the next week's close, giving 498 usable windows. They are [[chrono|split strictly by time]]: training targets from 12 February 2017 to 24 September 2023 (346), validation from 1 October 2023 to 2 March 2025 (75), and testing from 9 March 2025 to 23 August 2026 (77). Nothing is shuffled, and all seven models are judged on exactly the same weeks. Inputs and target are [[minmax|rescaled to 0–1]] with scalers fitted on the training period only.",
+    why:"Testing only on weeks that came later mimics real forecasting and prevents [[leakage|leakage]] from the future.",
+    out:"Scaled training, validation and test windows, plus two fitted scalers per model." },
+  { n:4, name:"Train & tune",
+    what:"Every model first trains with the same default design: one LSTM layer of 64 units, 20% dropout, the Adam optimizer at a learning rate of 0.001, up to 100 epochs with [[early|early stopping]] after 10 epochs without improvement. [[optuna|Optuna]] then runs 30 trials per model, searching 1–3 layers, 16–128 units, 0–50% dropout, learning rates from 0.0001 to 0.01, batch sizes of 16, 32 or 64, and Adam or RMSprop, keeping the [[hyper|settings]] with the lowest validation error. The best settings are retrained with [[seed|three seeds]] (42, 7, 123) and the run with the lowest validation error is kept.",
+    why:"Tuning gives every feature set a fair chance. It lowered test error for all six LSTMs, by 13% to 54%.",
+    out:"One tuned LSTM per feature set (Models 1–6); Model 0 needs no training." },
+  { n:5, name:"Evaluate",
+    what:"Each model forecasts the 77 unseen test weeks. Errors are measured in pesos (MAE, RMSE) and percent (MAPE), along with how often the predicted direction was right and how often the model beat Model 0. The [[dm|Diebold-Mariano test]] checks whether each difference from Model 0 is real (p below 0.05). [[shap|SHAP]] and [[lime|LIME]] show which inputs and which past weeks drove the predictions, [[residual|residual]] plots show where the models miss, and one forecast takes [[latency|about 0.1 seconds]].",
+    why:"A model is only worth deploying if it is measured honestly against the simplest possible forecast.",
+    out:"The scorecard behind dashboard pages B and C." },
+  { n:6, name:"Saved models",
+    what:"Each model is [[artifact|saved in its own folder]] under models/: model.keras (the trained network), scalers.pkl (its two training scalers) and config.json (its inputs, 12-week lookback, chosen settings and test results). Model 0 only needs its config. Before deployment, every saved file was reloaded and checked to reproduce the notebook's test error exactly.",
+    why:"The weekly run reuses these files as they are, so live forecasts come from exactly the models that were evaluated.",
+    out:"Seven model folders committed to the GitHub repository." },
+  { n:7, name:"Fetch latest data",
+    what:"GitHub Actions starts the pipeline every Monday and Thursday at 9:00 AM Philippine time (and on demand from the Actions tab). It reads the three Google Sheets and requests the last 26 weeks of WTI prices from the EIA API, using credentials stored as GitHub secrets.",
+    why:"No one has to run anything by hand; the Thursday run exists because the EIA publishes weekly oil prices on Wednesdays.",
+    out:"Fresh raw data for the recent window." },
+  { n:8, name:"Guards",
+    what:"Before any forecast is made, the run [[guard|checks its inputs]]. A week with no data on or after Friday is treated as unfinished and left out. Weekend-dated or non-numeric rates stop the run. If the latest inflation month is not published yet, the last published value is [[carried|reused for at most two months]]; beyond that, or if a month is blank inside the history, the run stops. Finally, there must be 12 consecutive Monday-to-Sunday weeks with valid numbers.",
+    why:"A stopped run publishes nothing, so the dashboard keeps showing the last valid results instead of a wrong forecast.",
+    out:"Validated data, or a stopped run with a clear error in the log." },
+  { n:9, name:"Build 12-week inputs",
+    what:"The latest complete week is the last Sunday on or before the run date. The run rebuilds weekly closes, MA7 and inflation exactly as in training, then takes the latest 12 weeks. It builds two versions: a [[coreset|core set]] without oil prices for Models 0–4, and an all-input set for Models 5–6. Because oil data arrives later, the all-input set can end one week earlier. An audit file records how many weeks the data is behind and which inflation months were carried forward.",
+    why:"Models that do not use oil prices are never held back waiting for oil data.",
+    out:"Two 12-week input tables plus an audit file." },
+  { n:10, name:"Predict",
+    what:"Each saved model loads with its own scalers. The inputs are scaled with the training scalers (never refitted), the model predicts next week's close, and the result is converted back to pesos. Model 0 simply repeats the latest close. Nothing is retrained.",
+    why:"Reusing the evaluated models keeps live forecasts comparable with the test results.",
+    out:"Seven forecasts for the coming week." },
+  { n:11, name:"Publish",
+    what:"Forecasts are added to the Google Sheet without erasing forecasts made earlier, and each one is marked “[[advance|made in advance]]” if the run happened at least two days before the forecast week ended. The run then rebuilds the dashboard tabs: Actuals, Latest, Evaluation (forecasts paired with actual rates once they are known), Forecast_View, Forecast_Trend, Metrics (backtest and live accuracy) and Run_Log (date, data cut-off, weeks behind and carried-forward months).",
+    why:"Every forecast is kept and later scored against reality, which is how the live record builds up.",
+    out:"An updated Google Sheet." },
+  { n:12, name:"Dashboard",
+    what:"Looker Studio reads the Google Sheet and refreshes its three pages: the forecast, model accuracy, and how the models were tested.",
+    why:"Anyone can see the latest forecast and how much to trust it without opening any code.",
+    out:"The live dashboard (click the screen to open it)." }
+];
+const BOX_LABEL = { 12:"Looker Studio ↗" };
+
+function stationBody(s){
+  return '<dl class="parts"><div><dt>What happens</dt><dd>' + termify(s.what) + '</dd></div><div><dt>Why it matters</dt><dd>' + termify(s.why) +
+    '</dd></div><div><dt>Output</dt><dd>' + termify(s.out) + "</dd></div></dl>";
+}
+
+function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s.n).padStart(2, "0") + "</span>" + esc(s.name) + "</" + tag + ">"; }
+
+/* ===== The coin machine ===== */
+(function machine(){
+  const host = document.getElementById("mach"); if (!host) return;
+  const sec = document.getElementById("machine"), wrap = document.getElementById("machWrap"), ctrl = document.getElementById("machCtrl");
+  const call = document.getElementById("stCall"), leader = document.getElementById("leaderLine");
+  const $ = id => document.getElementById(id);
+  const bPlay = $("cPlay"), bBack = $("cBack"), bStep = $("cStep"), bRestart = $("cRestart"), bTrain = $("cTrain"), bWeek = $("cWeek"), bBad = $("cBad"), readout = $("cRead");
+  const C = { ink:tok("--ink"), teal:tok("--teal"), paper:tok("--paper"), brass:tok("--brass"), hi:tok("--brass-hi"), rim:tok("--brass-rim") };
+  const NS = "http://www.w3.org/2000/svg";
+  const pad = n => String(n).padStart(2, "0");
+  const SLOT_LABELS = [["USD/PHP daily", "(BSP)"], ["PH inflation", "(BSP)"], ["US inflation", "(Trading Economics)"], ["WTI oil price", "(EIA API)"]];
+
+  /* ---------- Layouts: two straight rows (wide) or two columns (narrow) ---------- */
+  function layoutWide(){
+    const cxs = [210, 388, 566, 744, 922, 1100], top1 = 190, top2 = 430, bw = 160, bh = 150;
+    const box = {};
+    cxs.forEach((cx, i) => { box[i + 1] = { x:cx - bw / 2, y:top1, w:bw, h:bh, cx, cy:top1 + 70 }; box[i + 7] = { x:cx - bw / 2, y:top2, w:bw, h:bh, cx, cy:top2 + 70 }; });
+    return {
+      mode:"wide", dir:"h", W:1200, H:684, r:14, box,
+      art:n => ({ x:box[n].cx, y:box[n].y + 38, s:.72 }),
+      label:n => ({ x:box[n].cx, y:box[n].y + 112, anchor:"middle", max:15, hint:box[n].y + 143 }),
+      frame:{ x:8, y:8, w:1184, h:668 },
+      hopper:{ x:24, y:22, w:1152, h:106, title:[44, 52], lamp:[1160, 38],
+               slots:[330, 550, 770, 990].map((x, i) => ({ x, y:45, lab:SLOT_LABELS[i], ly:78, sy:110, auto:i === 3 })) },
+      inA:[96, 118], inB:[44, 118],
+      pipeA:[[96, 128], [96, 260], [130, 260]], pipeB:[[44, 128], [44, 500], [130, 500]],
+      row1:[[130, 260], [1100, 260]], row2:[[130, 500], [1100, 500]],
+      back1:[120, 260],
+      titles:[{ x:140, y:177, t:"TRAINING", s:"Google Colab · run once" }, { x:140, y:418, t:"WEEKLY RUN", s:"GitHub Actions · Mon & Thu 09:00" }],
+      pneu:[[1100, 340], [1100, 372], [744, 372], [744, 430]], cartPark:[744, 412], cartIn:[[744, 444], [690, 447]],
+      pneuLab:{ x:922, y:398, anchor:"middle" }, pneuRing:[1100, 340],
+      branch:[[388, 580], [388, 614]], branchRing:[388, 580],
+      tray:{ x:328, y:614, w:120, h:36 }, trayLab:{ x:462, y:628, anchor:"start", lines:["REJECTED", "run stops, nothing published"] },
+      reject:[[388, 580], [388, 614], [388, 632]],
+      dlink:{ x:1100, y:606, anchor:"middle" },
+      cal:{ x:66, y:426, w:54, h:50 }
+    };
+  }
+  function layoutStack(){
+    const tx = 92, bw = 340, bh = 120;
+    const tops1 = [262, 408, 554, 700, 846, 992], tops2 = [1240, 1386, 1596, 1742, 1888, 2034];
+    const box = {};
+    tops1.forEach((t, i) => box[i + 1] = { x:40, y:t, w:bw, h:bh, cx:tx, cy:t + 60 });
+    tops2.forEach((t, i) => box[i + 7] = { x:40, y:t, w:bw, h:bh, cx:tx, cy:t + 60 });
+    return {
+      mode:"stack", dir:"v", W:460, H:2214, r:14, box,
+      art:n => ({ x:262, y:box[n].y + 42, s:.8 }),
+      label:n => ({ x:130, y:box[n].y + 88, anchor:"start", max:40, hint:box[n].y + 108 }),
+      frame:{ x:8, y:8, w:444, h:2198 },
+      hopper:{ x:24, y:22, w:412, h:190, title:[44, 50], lamp:[420, 38],
+               slots:[[140, 72], [320, 72], [140, 146], [320, 146]].map(([x, y], i) => ({ x, y, lab:SLOT_LABELS[i], ly:y + 22, sy:y + 42, auto:i === 3 })) },
+      inA:[92, 204], inB:[420, 204],
+      pipeA:[[92, 212], [92, 262]], pipeB:[[420, 212], [420, 1222], [92, 1222], [92, 1240]],
+      row1:[[92, 262], [92, 1052]], row2:[[92, 1240], [92, 2094]],
+      back1:[92, 232],
+      titles:[{ x:130, y:236, t:"TRAINING", s:"Google Colab · run once", two:true }, { x:130, y:1172, t:"WEEKLY RUN", s:"GitHub Actions · Mon & Thu 09:00", two:true }],
+      pneu:[[40, 1082], [20, 1082], [20, 1802], [40, 1802]], cartPark:[20, 1786], cartIn:[[20, 1802], [44, 1802], [60, 1774]],
+      pneuLab:{ x:48, y:1134, anchor:"start" }, pneuRing:[40, 1082],
+      branch:[[300, 1506], [300, 1542]], branchRing:[300, 1506],
+      tray:{ x:240, y:1542, w:120, h:34 }, trayLab:{ x:130, y:1552, anchor:"start", lines:["REJECTED", "run stops,", "nothing published"] },
+      reject:[[300, 1446], [300, 1506], [300, 1542], [300, 1560]],
+      dlink:{ x:130, y:2184, anchor:"start" },
+      cal:{ x:34, y:1148, w:54, h:50 }
+    };
+  }
+
+  /* ---------- Drawing ---------- */
+  function rpath(P, rad){
+    let d = "M" + P[0][0] + " " + P[0][1];
+    for (let i = 1; i < P.length - 1; i++){
+      const [x0, y0] = P[i - 1], [x1, y1] = P[i], [x2, y2] = P[i + 1];
+      const d1 = Math.hypot(x1 - x0, y1 - y0), d2 = Math.hypot(x2 - x1, y2 - y1); if (!d1 || !d2) continue;
+      const rr = Math.min(rad, d1 / 2, d2 / 2);
+      d += " L" + (x1 + (x0 - x1) * rr / d1).toFixed(1) + " " + (y1 + (y0 - y1) * rr / d1).toFixed(1) + " Q" + x1 + " " + y1 + " " + (x1 + (x2 - x1) * rr / d2).toFixed(1) + " " + (y1 + (y2 - y1) * rr / d2).toFixed(1);
+    }
+    const L = P[P.length - 1]; return d + " L" + L[0] + " " + L[1];
+  }
+  function gear(rO, teeth){
+    const rI = rO - 4, n = teeth * 2; let d = "";
+    for (let i = 0; i < n * 2; i++){ const a = i / (n * 2) * Math.PI * 2, rr = (Math.floor(i / 2) % 2 === 0) ? rO : rI; d += (i ? "L" : "M") + (rr * Math.cos(a)).toFixed(1) + " " + (rr * Math.sin(a)).toFixed(1); }
+    return d + "Z";
+  }
+  function stamp(x, y, auto){
+    const t = auto ? "AUTOMATIC" : "MANUAL", w = auto ? 76 : 54;
+    return '<g class="mx-stamp ' + (auto ? "auto" : "man") + '" transform="translate(' + x + " " + y + ') rotate(-2)"><rect x="' + (-w / 2) + '" y="-8" width="' + w + '" height="16"/><text x="0" y="3.6" text-anchor="middle">' + t + "</text></g>";
+  }
+  const ART = {
+    1:'<path d="M-36 -20 H36 L18 8 H-18 Z"/><path d="M-30 -11 H30 M-24 -2 H24 M-24 -20 L-14 8 M-8 -20 L-4 8 M8 -20 L4 8 M24 -20 L14 8"/><path d="M-6 8 V18 H6 V8"/>',
+    2:'<rect x="-40" y="10" width="80" height="8"/><rect x="-38" y="-30" width="76" height="6"/><path d="M-30 -24 V10 M30 -24 V10"/><g class="ram"><rect x="-15" y="-22" width="30" height="20"/><text x="0" y="-8" text-anchor="middle">MA7</text></g>',
+    3:'<path class="bin" d="M-54 -14 V14 H-24 V-14"/><path class="bin" d="M-15 -14 V14 H15 V-14"/><path class="bin" d="M24 -14 V14 H54 V-14"/><text x="-39" y="8" text-anchor="middle">346</text><text x="0" y="8" text-anchor="middle">75</text><text x="39" y="8" text-anchor="middle">77</text>',
+    4:'<g transform="translate(-14 2)"><path class="g1" d="' + gear(18, 9) + '"/><circle r="4"/></g><g transform="translate(19 -8)"><path class="g2" d="' + gear(12, 6) + '"/><circle r="3"/></g>',
+    5:'<path d="M-28 14 A28 28 0 0 1 28 14"/><path d="M-22 1 L-18 4 M-11 -9 L-9 -5 M0 -13 V-9 M11 -9 L9 -5 M22 1 L18 4"/><line class="needle" x1="0" y1="14" x2="0" y2="-10" transform="rotate(-60 0 14)"/><circle class="ink" cx="0" cy="14" r="3"/>',
+    6:'<rect x="-42" y="-24" width="84" height="44"/><rect class="drawer" x="-34" y="-6" width="68" height="20"/><text x="0" y="-11" text-anchor="middle">models/</text><path d="M-8 6 H8"/>',
+    7:'<path class="fillp" d="M-30 -16 H30 L8 4 H-8 Z"/><path d="M-38 -22 H38 L8 6 V18 H-8 V6 Z"/>',
+    8:'<rect x="-32" y="-22" width="64" height="40"/><circle cx="0" cy="-5" r="10"/><line class="gate" x1="-24" y1="13" x2="24" y2="13"/>',
+    9:(function(){ let s = ""; for (let i = 0; i < 12; i++) s += '<rect class="slot" x="' + (-56 + i * 9.5).toFixed(1) + '" y="-22" width="7" height="22"/>'; return s + '<rect class="slot lane" x="-56" y="6" width="112" height="10"/><text x="0" y="28" text-anchor="middle">+ WTI</text>'; })(),
+    10:'<path d="M-6 18 H26"/><circle cx="10" cy="14" r="4"/><g class="arm"><line x1="10" y1="14" x2="-20" y2="-16"/><circle class="ink" cx="-20" cy="-16" r="5"/></g><circle class="bulb" cx="34" cy="-12" r="8"/><path d="M34 -24 V-28 M44 -18 L47 -21 M24 -18 L21 -21"/>',
+    11:'<rect x="-26" y="-24" width="52" height="14"/><rect x="-38" y="-10" width="76" height="26"/><path d="M-26 16 H26"/><circle class="ink" cx="28" cy="-2" r="2.5"/>',
+    12:'<rect class="screen" x="-50" y="-26" width="100" height="50"/><path d="M-10 24 L-14 32 H14 L10 24"/><g class="bars"><path d="M-40 14 V4 M-30 14 V-2 M-20 14 V6 M-10 14 V-8 M0 14 V0"/></g><text x="24" y="-10" text-anchor="middle">DASHBOARD</text><path d="M8 0 H40 M8 8 H34"/>'
+  };
+  function nameLines(name, max){
+    if (name.length <= max) return [name];
+    const cut = name.lastIndexOf(" ", max); return cut > 0 ? [name.slice(0, cut), name.slice(cut + 1)] : [name];
+  }
+  function tubePair(P, w, cls){ return '<path class="' + cls + '-out" stroke-width="' + (w + 3) + '" d="' + rpath(P, 16) + '"/><path class="' + cls + '-in" stroke-width="' + w + '" d="' + rpath(P, 16) + '"/>'; }
+
+  function draw(L){
+    let s = '<svg viewBox="0 0 ' + L.W + " " + L.H + '" role="group" aria-label="The forecasting pipeline drawn as a coin machine: a data-sources hopper above a training row (stations 1 to 6, run once in Google Colab) and a weekly-run row (stations 7 to 12, GitHub Actions every Monday and Thursday). A pipe runs through every station. Select a station to read its explanation.">';
+    s += '<defs><g id="coinG"><circle r="' + L.r + '" fill="' + C.brass + '" stroke="' + C.rim + '" stroke-width="1.6"/>';
+    for (let i = 0; i < 34; i++){ const a = i / 34 * Math.PI * 2; s += '<line x1="' + ((L.r - 2.8) * Math.cos(a)).toFixed(2) + '" y1="' + ((L.r - 2.8) * Math.sin(a)).toFixed(2) + '" x2="' + ((L.r - .7) * Math.cos(a)).toFixed(2) + '" y2="' + ((L.r - .7) * Math.sin(a)).toFixed(2) + '" stroke="' + C.rim + '" stroke-width=".8"/>'; }
+    s += '<circle r="' + (L.r - 3.8) + '" fill="none" stroke="' + C.rim + '" stroke-width=".7"/><path d="M' + (-(L.r - 5)) + ' -2 A' + (L.r - 5) + " " + (L.r - 5) + ' 0 0 1 2 ' + (-(L.r - 5)) + '" fill="none" stroke="' + C.hi + '" stroke-width="1.6"/>';
+    s += '<text y="5.5" text-anchor="middle" font-size="15" font-weight="700" fill="' + C.rim + '" style="font-family:var(--f-text)">₱</text></g>';
+    s += '<g id="coinBad"><circle r="' + L.r + '" fill="#A39A8A" stroke="#6E6656" stroke-width="1.6"/><circle r="' + (L.r - 3.5) + '" fill="none" stroke="#6E6656" stroke-width=".7"/><text y="3.6" text-anchor="middle" font-size="10" font-weight="700" fill="#4E4738" style="font-family:var(--f-mono)">A52</text></g>';
+    s += '<g id="cartG"><rect x="-11" y="-8" width="22" height="16" rx="2" fill="' + C.paper + '" stroke="' + tok("--teal-deep") + '" stroke-width="1.6"/><path d="M-5 -8 V8 M0 -8 V8 M5 -8 V8" stroke="' + tok("--teal-deep") + '" stroke-width="1"/></g></defs>';
+
+    const F = L.frame;
+    s += '<rect class="mx-body" x="' + F.x + '" y="' + F.y + '" width="' + F.w + '" height="' + F.h + '"/>';
+    [[F.x + 8, F.y + 8], [F.x + F.w - 8, F.y + 8], [F.x + 8, F.y + F.h - 8], [F.x + F.w - 8, F.y + F.h - 8]].forEach(([x, y]) => s += '<circle class="mx-rivet" cx="' + x + '" cy="' + y + '" r="2"/>');
+
+    /* pipes (tubes): outline then hollow */
+    const T = 2 * L.r + 6;
+    [L.pipeA, L.pipeB, L.row1, L.row2, L.branch].forEach(P => s += '<path class="tube-out" stroke-width="' + (T + 3) + '" d="' + rpath(P, 16) + '"/>');
+    [L.pipeA, L.pipeB, L.row1, L.row2, L.branch].forEach(P => s += '<path class="tube-in" stroke-width="' + T + '" d="' + rpath(P, 16) + '"/>');
+    s += tubePair(L.pneu, 15, "pneu");
+
+    /* titles */
+    L.titles.forEach(t => {
+      if (t.two) s += '<text class="mx-title" x="' + t.x + '" y="' + t.y + '">' + t.t + '</text><text class="mx-sub" x="' + t.x + '" y="' + (t.y + 17) + '">' + t.s + "</text>";
+      else s += '<text x="' + t.x + '" y="' + t.y + '"><tspan class="mx-title">' + t.t + '</tspan><tspan class="mx-sub" dx="8">· ' + t.s + "</tspan></text>";
+    });
+
+    /* hopper = station 0 */
+    const H = L.hopper;
+    s += '<g class="stn" data-n="0" tabindex="0" role="button" aria-controls="stCall" aria-expanded="false" aria-label="Station 0: Data sources, open explanation">';
+    s += '<rect class="stn-box" x="' + H.x + '" y="' + H.y + '" width="' + H.w + '" height="' + H.h + '" rx="2"/>';
+    s += '<text class="stn-lab" x="' + H.title[0] + '" y="' + H.title[1] + '"><tspan class="no">0</tspan> · DATA SOURCES</text>';
+    s += '<text class="hint" x="' + H.title[0] + '" y="' + (H.title[1] + 18) + '">Click to read</text>';
+    s += '<circle class="lamp" cx="' + H.lamp[0] + '" cy="' + H.lamp[1] + '" r="5"/>';
+    H.slots.forEach(sl => {
+      s += '<rect x="' + (sl.x - 17) + '" y="' + (sl.y - 10) + '" width="34" height="20" fill="none" stroke="' + C.ink + '" stroke-width="1.5"/>';
+      s += '<text class="stn-lab" x="' + sl.x + '" y="' + sl.ly + '" text-anchor="middle" style="font-size:14px">' + esc(sl.lab[0]) + "</text>";
+      s += '<text class="mx-small" x="' + sl.x + '" y="' + (sl.ly + 15) + '" text-anchor="middle" style="font-size:13px">' + esc(sl.lab[1]) + "</text>";
+      s += stamp(sl.x, sl.sy, sl.auto);
+    });
+    s += "</g>";
+
+    /* stations 1–12: the tube crosses each box through its middle */
+    for (let n = 1; n <= 12; n++){
+      const b = L.box[n], st = STATIONS[n], A = L.art(n), lb = L.label(n);
+      s += '<g class="stn" data-n="' + n + '" tabindex="0" role="button" aria-controls="stCall" aria-expanded="false" aria-label="Station ' + n + ": " + esc(st.name.replace(/&/g, "and")) + ', open explanation">';
+      s += '<rect class="stn-box" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" rx="2"/>';
+      if (L.dir === "h"){
+        s += '<rect class="band" x="' + b.x + '" y="' + (b.cy - T / 2) + '" width="' + b.w + '" height="' + T + '"/>';
+        s += '<path class="wall" d="M' + b.x + " " + (b.cy - T / 2) + " H" + (b.x + b.w) + " M" + b.x + " " + (b.cy + T / 2) + " H" + (b.x + b.w) + '"/>';
+        s += '<ellipse class="ring" cx="' + b.x + '" cy="' + b.cy + '" rx="4" ry="' + (T / 2 + 3) + '"/>';
+        if (n !== 6 && n !== 12) s += '<ellipse class="ring" cx="' + (b.x + b.w) + '" cy="' + b.cy + '" rx="4" ry="' + (T / 2 + 3) + '"/>';
+      } else {
+        s += '<rect class="band" x="' + (b.cx - T / 2) + '" y="' + b.y + '" width="' + T + '" height="' + b.h + '"/>';
+        s += '<path class="wall" d="M' + (b.cx - T / 2) + " " + b.y + " V" + (b.y + b.h) + " M" + (b.cx + T / 2) + " " + b.y + " V" + (b.y + b.h) + '"/>';
+        s += '<ellipse class="ring" cx="' + b.cx + '" cy="' + b.y + '" rx="' + (T / 2 + 3) + '" ry="4"/>';
+        if (n !== 6 && n !== 12) s += '<ellipse class="ring" cx="' + b.cx + '" cy="' + (b.y + b.h) + '" rx="' + (T / 2 + 3) + '" ry="4"/>';
+      }
+      if (n === 6) s += (L.dir === "h" ? '<ellipse class="ring" cx="' + L.pneuRing[0] + '" cy="' + L.pneuRing[1] + '" rx="11" ry="3.5"/>' : '<ellipse class="ring" cx="' + L.pneuRing[0] + '" cy="' + L.pneuRing[1] + '" rx="3.5" ry="11"/>');
+      if (n === 8) s += '<ellipse class="ring" cx="' + L.branchRing[0] + '" cy="' + L.branchRing[1] + '" rx="' + (T / 2 + 3) + '" ry="4"/>';
+      s += '<circle class="lamp" cx="' + (b.x + b.w - 12) + '" cy="' + (b.y + 12) + '" r="5"/>';
+      s += '<g class="art art-' + n + '" transform="translate(' + A.x + " " + A.y + ") scale(" + A.s + ')"><g class="inner">' + ART[n] + "</g></g>";
+      const lines = nameLines(st.name, lb.max);
+      s += '<text class="stn-lab" x="' + lb.x + '" y="' + lb.y + '" text-anchor="' + lb.anchor + '"><tspan class="no">' + n + "</tspan> · " + esc(lines[0]) + "</text>";
+      if (lines[1]) s += '<text class="stn-lab" x="' + lb.x + '" y="' + (lb.y + 16) + '" text-anchor="' + lb.anchor + '">' + esc(lines[1]) + "</text>";
+      s += '<text class="hint" x="' + lb.x + '" y="' + lb.hint + '" text-anchor="' + lb.anchor + '">Click to read</text>';
+      s += "</g>";
+    }
+
+    /* transfer label, tray, dashboard link, calendar */
+    const PL = L.pneuLab;
+    s += '<text class="pneu-lab" x="' + PL.x + '" y="' + PL.y + '" text-anchor="' + PL.anchor + '">trained once, reused every run</text>';
+    const TR = L.tray, TL = L.trayLab;
+    s += '<g class="tray"><rect x="' + TR.x + '" y="' + TR.y + '" width="' + TR.w + '" height="' + TR.h + '"/>';
+    TL.lines.forEach((ln, i) => s += '<text class="' + (i ? "" : "t1") + '" x="' + TL.x + '" y="' + (TL.y + i * 15) + '" text-anchor="' + TL.anchor + '">' + ln + "</text>");
+    s += "</g>";
+    const D = L.dlink;
+    s += '<a class="dlink" href="' + esc(SITE.dashboardUrl) + '" target="_blank" rel="noopener" aria-label="Open the live dashboard (opens in a new tab)"><text x="' + D.x + '" y="' + D.y + '" text-anchor="' + D.anchor + '">Open dashboard ↗</text></a>';
+    const K = L.cal;
+    s += '<g class="cal" id="cal"><rect x="' + K.x + '" y="' + K.y + '" width="' + K.w + '" height="' + K.h + '"/><rect class="band2" x="' + K.x + '" y="' + K.y + '" width="' + K.w + '" height="11"/>' +
+         '<text id="calText" x="' + (K.x + K.w / 2) + '" y="' + (K.y + K.h - 12) + '" text-anchor="middle">MON</text></g>';
+    s += '<g id="coins"></g></svg>';
+    host.innerHTML = s;
+  }
+
+  /* ---------- Engine: own clock; holds when paused, stops off screen ---------- */
+  const ENG = { t:0, visible:false, hold:true, tasks:[], gen:0, raf:0, last:0 };
+  function frame(now){
+    ENG.raf = 0;
+    if (!ENG.visible || ENG.hold) return;
+    const dt = ENG.last ? Math.min(64, now - ENG.last) : 16; ENG.last = now; ENG.t += dt;
+    const done = [];
+    ENG.tasks = ENG.tasks.filter(k => { const p = Math.min(1, (ENG.t - k.t0) / k.dur); k.fn(p); if (p >= 1){ done.push(k.res); return false; } return true; });
+    done.forEach(r => r());
+    ENG.raf = requestAnimationFrame(frame);
+  }
+  function wake(){ if (!ENG.raf && ENG.visible && !ENG.hold){ ENG.last = 0; ENG.raf = requestAnimationFrame(frame); } }
+  function tween(dur, fn){ const g = ENG.gen; return new Promise(res => ENG.tasks.push({ t0:ENG.t, dur:Math.max(1, dur), fn:fn || (() => {}), res:() => { if (g === ENG.gen) res(); } })); }
+  const wait = ms => tween(ms);
+  const V = .22, G = .0018;
+
+  /* ---------- State ---------- */
+  let L = null, layer = null, mode = "";
+  const S = { cur:0, run:0, coins:[], cart:null, cartIn:false, busy:false, from:0, target:0, stopped:false, playing:false, looping:false, start:"train" };
+  const q = sel => host.querySelector(sel);
+  const stn = n => q('.stn[data-n="' + n + '"]');
+  const ctr = n => [L.box[n].cx, L.box[n].cy];
+  const artPt = (n, x, y) => { const A = L.art(n); return [A.x + x * A.s, A.y + y * A.s]; };
+
+  function el(tag, attrs){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); layer.appendChild(e); return e; }
+  function coin(kind, x, y){ const g = el("g", { class:"coin" }); g.innerHTML = '<use href="#' + kind + '"/>'; const c = { el:g, x, y, a:0, r:L.r }; put(c); return c; }
+  function put(c){ c.el.setAttribute("transform", "translate(" + c.x.toFixed(1) + " " + c.y.toFixed(1) + ") rotate(" + c.a.toFixed(1) + ")"); }
+  async function fade(c, to){ const o0 = +(c.el.getAttribute("opacity") || 1); await tween(240, p => c.el.setAttribute("opacity", o0 + (to - o0) * p)); if (!to) c.el.remove(); }
+  async function bounce(c){ const y = c.y; await tween(200, p => { c.y = y - Math.sin(p * Math.PI) * 5 * (1 - p * .4); put(c); }); c.y = y; put(c); }
+  async function settle(c){ const a0 = c.a, a1 = Math.round(a0 / 360) * 360; await tween(260, p => { c.a = a0 + (a1 - a0) * (1 - (1 - p) * (1 - p)); put(c); }); }
+  async function travel(c, P, v){
+    for (let i = 0; i < P.length; i++){
+      const x0 = c.x, y0 = c.y, [x1, y1] = P[i], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+      if (len < .5) continue;
+      const drop = dy > Math.abs(dx) * 1.2, dur = drop ? Math.max(220, Math.sqrt(2 * len / G)) : len / (v || V);
+      let prev = 0;
+      await tween(dur, p => { const e = drop ? p * p : p, d = (e - prev) * len; prev = e; c.x = x0 + dx * e; c.y = y0 + dy * e; c.a += (dx >= 0 ? 1 : -1) * d / c.r * 57.2958; put(c); });
+      if (drop && i === P.length - 1) await bounce(c);
+    }
+  }
+  /* a train of coins along one path; follower k trails k·32px behind the lead */
+  async function convoy(coins, P, l0){
+    const seg = []; let tot = 0;
+    for (let i = 1; i < P.length; i++){ const len = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push([P[i - 1], P[i], tot, len]); tot += len; }
+    const at = l => { l = Math.max(0, Math.min(tot, l)); for (const [a, b, s0, len] of seg) if (l <= s0 + len + .01){ const k = len ? (l - s0) / len : 0; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } return P[P.length - 1]; };
+    const start = l0 || 0;
+    coins.forEach((c, k) => c._l = Math.max(0, start - k * 32));
+    await tween((tot - start) / .24, p => {
+      const l = start + (tot - start) * p;
+      coins.forEach((c, k) => { const lk = Math.max(0, l - k * 32), [x, y] = at(lk); c.a += (lk - c._l) / c.r * 57.2958; c._l = lk; c.x = x; c.y = y; put(c); });
+    });
+  }
+  function clearLayer(){ layer.innerHTML = ""; S.coins = []; S.cart = null; }
+  function resetMech(){
+    host.querySelectorAll(".art .full, .art .lit").forEach(e => e.classList.remove("full", "lit"));
+    host.querySelectorAll(".stn.is-reject").forEach(e => e.classList.remove("is-reject"));
+    ["needle", "drawer", "gate", "arm", "ram"].forEach(c => host.querySelectorAll(".art ." + c).forEach(e => { if (c === "needle") e.setAttribute("transform", "rotate(-60 0 14)"); else e.removeAttribute("transform"); }));
+  }
+  function fillBins(){ host.querySelectorAll(".art-3 .bin").forEach(b => b.classList.add("full")); }
+  function placeCart(inside){ const p = inside ? L.cartIn[L.cartIn.length - 1] : L.cartPark; S.cart = coin("cartG", p[0], p[1]); S.cartIn = inside; }
+
+  function setReadout(text, stop){
+    readout.textContent = text; readout.classList.toggle("is-stop", !!stop);
+  }
+  function light(n){
+    host.querySelectorAll(".stn.is-active").forEach(g => g.classList.remove("is-active"));
+    const g = stn(n); if (g) g.classList.add("is-active");
+    setReadout(pad(n) + " / 12 · " + STATIONS[n].name);
+    if (cardN != null && cardN !== n) showCard(n, false);
+  }
+
+  /* Static state for any station: used by Back, Restart, the run toggle, resize and reduced motion */
+  function snap(n, opt){
+    abandon(); clearLayer(); resetMech();
+    S.cur = n; S.stopped = false;
+    if (n >= 3) fillBins();
+    if (n >= 9 && n <= 12) host.querySelectorAll(".art-9 .slot").forEach(r => r.classList.add("full"));
+    if (n >= 10) q(".art-10 .bulb").classList.add("lit");
+    if (n === 12) q(".art-12 .screen").classList.add("lit");
+    if (n >= 7) placeCart(n >= 10);
+    if (REDUCE){
+      for (let k = 1; k <= 12; k++) coin("coinG", ...ctr(k));
+      L.hopper.slots.forEach(s => coin("coinG", s.x, s.y));
+    } else if (n === 0) S.coins = L.hopper.slots.map(s => coin("coinG", s.x, s.y));
+    else if (n === 1){
+      const [x, y] = ctr(1);
+      S.coins = [0, 1, 2, 3].map(k => L.dir === "h" ? coin("coinG", x - k * 32, y) : coin("coinG", x, y - k * 32));
+    } else if (!(opt && opt.noCoin)) S.coins = [coin("coinG", ...ctr(n))];
+    q("#calText").textContent = S.run % 2 ? "THU" : "MON";
+    light(n);
+  }
+  function abandon(){ ENG.gen++; ENG.tasks = []; S.busy = false; S.looping = false; }
+
+  /* What each station does while the coin is inside it */
+  async function act(n, c){
+    if (c) await settle(c);
+    const inner = q(".art-" + n + " .inner");
+    if (n === 1) await tween(700, p => inner.setAttribute("transform", "translate(" + (Math.sin(p * Math.PI * 8) * 3 * (1 - p)).toFixed(2) + " 0)"));
+    else if (n === 2){ const r = q(".art-2 .ram"); await tween(700, p => r.setAttribute("transform", "translate(0 " + (Math.sin(p * Math.PI) * 9).toFixed(2) + ")")); r.removeAttribute("transform"); }
+    else if (n === 3){
+      const bins = [-39, 0, 39].map(x => artPt(3, x, 0)), minis = bins.map(() => { const m = coin("coinG", ...ctr(3)); m.el.setAttribute("opacity", ".9"); return m; });
+      minis.forEach(m => { m.sx = m.x; m.sy = m.y; });
+      await tween(650, p => minis.forEach((m, i) => { const e = 1 - Math.pow(1 - p, 2); m.x = m.sx + (bins[i][0] - m.sx) * e; m.y = m.sy + (bins[i][1] - m.sy) * e - Math.sin(p * Math.PI) * 18; m.el.setAttribute("transform", "translate(" + m.x.toFixed(1) + " " + m.y.toFixed(1) + ") scale(" + (1 - .45 * p).toFixed(2) + ")"); }));
+      fillBins(); minis.forEach(m => m.el.remove()); await wait(200);
+    }
+    else if (n === 4){
+      const g1 = q(".art-4 .g1"), g2 = q(".art-4 .g2");
+      await tween(1000, p => { g1.setAttribute("transform", "rotate(" + (220 * p).toFixed(1) + ")"); g2.setAttribute("transform", "rotate(" + (-330 * p).toFixed(1) + ")"); });
+    }
+    else if (n === 5){ const nd = q(".art-5 .needle"); await tween(1000, p => nd.setAttribute("transform", "rotate(" + (-60 + 95 * Math.sin(p * Math.PI * .8)).toFixed(1) + " 0 14)")); }
+    else if (n === 6){ const d = q(".art-6 .drawer"); d.setAttribute("transform", "translate(0 7)"); await wait(250); await tween(450, p => d.setAttribute("transform", "translate(0 " + (7 * (1 - p)).toFixed(2) + ")")); d.removeAttribute("transform"); }
+    else if (n === 7){ const f = q(".art-7 .fillp"); f.classList.add("lit"); await wait(800); f.classList.remove("lit"); }
+    else if (n === 8){ const gt = q(".art-8 .gate"); await tween(800, p => gt.setAttribute("transform", "rotate(" + (-35 * Math.sin(p * Math.PI)).toFixed(1) + " -24 13)")); gt.removeAttribute("transform"); }
+    else if (n === 9){ for (const r of host.querySelectorAll(".art-9 .slot")){ r.classList.add("full"); await wait(65); } }
+    else if (n === 10){ q(".art-10 .bulb").classList.add("lit"); const a = q(".art-10 .arm"); await tween(800, p => a.setAttribute("transform", "rotate(" + (40 * Math.sin(p * Math.PI)).toFixed(1) + " 10 14)")); a.removeAttribute("transform"); }
+    else if (n === 11){
+      const [x, y] = artPt(11, 0, 16), rc = el("rect", { class:"receipt", x:x - 12, y, width:24, height:0 }); S.receipt = rc;
+      await tween(700, p => rc.setAttribute("height", (16 * p).toFixed(1)));
+    }
+    else if (n === 12){ q(".art-12 .screen").classList.add("lit"); const b = q(".art-12 .bars"); await tween(600, p => b.setAttribute("transform", "translate(0 " + (Math.sin(p * Math.PI) * -3).toFixed(2) + ")")); b.removeAttribute("transform"); }
+    else await wait(600);
+  }
+  async function flip(label){
+    const g = q("#cal"), t = q("#calText"), K = L.cal, cy = K.y + K.h / 2;
+    await tween(200, p => g.setAttribute("transform", "translate(0 " + cy + ") scale(1 " + (1 - p).toFixed(3) + ") translate(0 " + (-cy) + ")"));
+    t.textContent = label;
+    await tween(200, p => g.setAttribute("transform", "translate(0 " + cy + ") scale(1 " + p.toFixed(3) + ") translate(0 " + (-cy) + ")"));
+    g.removeAttribute("transform");
+  }
+  async function hopperOut(c, to){ const x0 = c.x, y0 = c.y; await tween(480, p => { const e = p * p; c.x = x0 + (to[0] - x0) * e; c.y = y0 + (to[1] - y0) * e; c.a += 5; put(c); }); }
+  async function weeklyCoin(kind){
+    const s0 = L.hopper.slots[0], c = coin(kind, s0.x, s0.y);
+    await hopperOut(c, L.inB);
+    await travel(c, L.pipeB.concat([ctr(7)]));
+    return c;
+  }
+
+  /* One step forward, animated */
+  async function advance(){
+    if (S.stopped) snap(7);
+    const from = S.cur, to = from === 12 ? 7 : from + 1;
+    S.busy = true; S.from = from; S.target = to;
+    if (REDUCE){ if (from === 12) S.run++; snap(to); return; }
+    host.querySelectorAll(".stn.is-active").forEach(g => g.classList.remove("is-active"));
+    setReadout(pad(to) + " / 12 · " + STATIONS[to].name);
+    let c = S.coins[0];
+    if (from === 0){
+      await Promise.all(S.coins.map((k, i) => wait(i * 140).then(() => hopperOut(k, L.inA))));
+      await convoy(S.coins, [L.inA].concat(L.pipeA, [ctr(1)]), 0);
+    } else if (from === 1){
+      const back = L.back1, d0 = Math.hypot(ctr(1)[0] - back[0], ctr(1)[1] - back[1]);
+      await convoy(S.coins, [[ctr(1)[0] - (L.dir === "h" ? 96 : 0), ctr(1)[1] - (L.dir === "v" ? 96 : 0)], ctr(1), ctr(2)], 96);
+      const [lead, ...rest] = S.coins;
+      await Promise.all(rest.map(k => { const x0 = k.x, y0 = k.y; return tween(320, p => { k.x = x0 + (lead.x - x0) * p; k.y = y0 + (lead.y - y0) * p; put(k); k.el.setAttribute("opacity", 1 - p); }).then(() => k.el.remove()); }));
+      S.coins = [lead]; c = lead; void d0;
+    } else if (from >= 2 && from <= 5) await travel(c, [ctr(to)]);
+    else if (from === 6){
+      if (c) await fade(c, 0);
+      const k = coin("cartG", ...L.pneu[0]); await travel(k, L.pneu.slice(1, -1).concat([L.cartPark]), .3); S.cart = k; S.cartIn = false;
+      S.run = 0; await flip("MON");
+      c = await weeklyCoin("coinG"); S.coins = [c];
+    } else if (from >= 7 && from <= 9) await travel(c, [ctr(to)]);
+    else if (from === 10) await travel(c, [ctr(11)]);
+    else if (from === 11){
+      const rc = S.receipt, [tx, ty] = artPt(12, 0, 0);
+      const coinGo = travel(c, [ctr(12)]);
+      if (rc){ const x0 = +rc.getAttribute("x"), y0 = +rc.getAttribute("y"); await tween(900, p => { const e = 1 - Math.pow(1 - p, 3); rc.setAttribute("x", (x0 + (tx - 12 - x0) * e).toFixed(1)); rc.setAttribute("y", (y0 + (ty - 8 - y0) * e).toFixed(1)); }); rc.remove(); S.receipt = null; }
+      await coinGo;
+    } else if (from === 12){
+      if (c) await fade(c, 0);
+      host.querySelectorAll(".art-9 .slot.full").forEach(r => r.classList.remove("full"));
+      q(".art-10 .bulb").classList.remove("lit"); q(".art-12 .screen").classList.remove("lit");
+      S.run++; await flip(S.run % 2 ? "THU" : "MON");
+      c = await weeklyCoin("coinG"); S.coins = [c];
+    }
+    if (to === 10 && S.cart && !S.cartIn){ await travel(S.cart, L.cartIn, .25); S.cartIn = true; }
+    S.cur = to; light(to);
+    await act(to, S.coins[0]);
+    S.busy = false;
+  }
+
+  /* ---------- Controls ---------- */
+  function setPlayUI(){
+    bPlay.textContent = S.playing ? "❚❚ Pause" : "▶ Play";
+    bPlay.setAttribute("aria-label", S.playing ? "Pause the animation" : "Play the animation");
+    readout.setAttribute("aria-live", S.playing ? "off" : "polite");
+  }
+  function pause(){ S.playing = false; ENG.hold = true; setPlayUI(); }
+  function play(){
+    if (S.stopped) snap(7);
+    S.playing = true; ENG.hold = false; setPlayUI(); wake(); loop();
+  }
+  async function loop(){
+    if (S.looping) return; S.looping = true; const g = ENG.gen;
+    while (S.playing && g === ENG.gen){
+      while (S.busy && g === ENG.gen) await wait(60);
+      if (!S.playing || g !== ENG.gen) break;
+      await advance();
+      if (!S.playing || g !== ENG.gen) break;
+      await wait(1500);
+    }
+    if (g === ENG.gen) S.looping = false;
+  }
+  function step(){
+    pause();
+    if (S.busy){ snap(S.target); return; }
+    ENG.hold = false; wake(); advance().then(() => { if (!S.playing) ENG.hold = true; });
+  }
+  function back(){
+    pause();
+    const at = S.busy ? S.from : S.cur;
+    snap(S.busy ? at : Math.max(0, at - 1));
+  }
+  function restart(){ pause(); closeCard(false); S.run = 0; setStart("train", false); snap(0); }
+  function setStart(which, jump){
+    S.start = which;
+    bTrain.setAttribute("aria-pressed", which === "train" ? "true" : "false");
+    bWeek.setAttribute("aria-pressed", which === "week" ? "true" : "false");
+    if (jump){ pause(); closeCard(false); S.run = 0; snap(which === "train" ? 0 : 7); }
+  }
+  async function badCoin(){
+    pause(); snap(7, { noCoin:true });
+    if (REDUCE){ stn(8).classList.add("is-reject"); light(8); S.stopped = true; setReadout("Run stopped: invalid value, nothing published", true); return; }
+    S.busy = true; ENG.hold = false; wake();
+    setReadout("07 / 12 · " + STATIONS[7].name);
+    const b = await weeklyCoin("coinBad"); S.coins = [b];
+    light(7); await act(7, b);
+    await travel(b, [ctr(8)]); light(8); stn(8).classList.add("is-reject");
+    await settle(b); await wait(450);
+    await travel(b, L.reject);
+    S.cur = 8; S.stopped = true; S.busy = false; ENG.hold = true;
+    setReadout("Run stopped: invalid value, nothing published", true);
+  }
+  bPlay.addEventListener("click", () => S.playing ? pause() : play());
+  bStep.addEventListener("click", step);
+  bBack.addEventListener("click", back);
+  bRestart.addEventListener("click", restart);
+  bTrain.addEventListener("click", () => setStart("train", true));
+  bWeek.addEventListener("click", () => setStart("week", true));
+  bBad.addEventListener("click", badCoin);
+
+  /* Keyboard inside the machine section */
+  sec.addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    if (e.key === "ArrowRight"){ e.preventDefault(); e.stopPropagation(); step(); }
+    else if (e.key === "ArrowLeft"){ e.preventDefault(); e.stopPropagation(); back(); }
+    else if (e.key === " " && !t.closest("button, a, .stn")){ e.preventDefault(); e.stopPropagation(); S.playing ? pause() : play(); }
+    else if (e.key === "r" || e.key === "R"){ e.preventDefault(); restart(); }
+    else if (e.key === "Escape" && cardN != null){ e.stopPropagation(); closeCard(true); }
+  });
+
+  /* ---------- Explanation panel: opens on click, sits in the page below the machine (never over other text) ---------- */
+  let cardN = null;
+  function clearLeader(){}
+  function placeCard(){}
+  function showCard(n, focus){
+    const s = STATIONS[n];
+    cardN = n;
+    call.innerHTML = '<div class="call-body"><div class="call-head">' +
+      '<h3 tabindex="-1" id="stCallH"><span class="no">' + pad(n) + " / 12</span>" + esc(s.name) + "</h3>" +
+      '<div class="call-nav" role="group" aria-label="Move between stations">' +
+        '<button type="button" class="btn ctl" data-go="prev"' + (n === 0 ? " disabled" : "") + ' aria-label="Previous station">‹ Previous</button>' +
+        '<button type="button" class="btn ctl" data-go="next"' + (n === 12 ? " disabled" : "") + ' aria-label="Next station">Next ›</button>' +
+        '<button type="button" class="btn ctl" data-go="close" aria-label="Close explanation">× Close</button>' +
+      "</div></div>" + stationBody(s) +
+      (n === 12 ? '<a class="btn btn-sm" href="' + esc(SITE.dashboardUrl) + '" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>' : "") + "</div>";
+    /* Previous / Next read the neighbouring station and bring the coin there */
+    const go = (d, which) => { pause(); snap(Math.max(0, Math.min(12, n + d))); const b = call.querySelector('[data-go="' + which + '"]'); (b && !b.disabled ? b : call.querySelector("h3")).focus({ preventScroll:true }); };
+    call.querySelector('[data-go="prev"]').addEventListener("click", () => go(-1, "prev"));
+    call.querySelector('[data-go="next"]').addEventListener("click", () => go(1, "next"));
+    call.querySelector('[data-go="close"]').addEventListener("click", () => closeCard(true));
+    host.querySelectorAll(".stn").forEach(g => { const on = +g.dataset.n === n; g.setAttribute("aria-expanded", on ? "true" : "false"); g.classList.toggle("is-sel", on); });
+    call.hidden = false;
+    requestAnimationFrame(() => call.classList.add("is-on"));
+    if (focus){
+      /* bring the panel into view (only as far as needed), then hand it keyboard focus */
+      const r = call.getBoundingClientRect(), vb = window.innerHeight - 12;
+      if (r.bottom > vb){
+        const dy = Math.min(r.bottom - vb, r.top - (hdrH() + 12));
+        if (dy > 0) window.scrollBy({ top:dy, behavior:REDUCE ? "auto" : "smooth" });
+      }
+      call.querySelector("h3").focus({ preventScroll:true });
+    }
+  }
+  function openCard(n){ pause(); showCard(n, true); }
+  function closeCard(returnFocus){
+    if (cardN == null) return;
+    const n = cardN; cardN = null;
+    call.classList.remove("is-on");
+    host.querySelectorAll(".stn").forEach(g => { g.setAttribute("aria-expanded", "false"); g.classList.remove("is-sel"); });
+    call.hidden = true;
+    if (returnFocus){
+      const g = stn(n);
+      if (g){
+        const r = g.getBoundingClientRect();
+        if (r.top < hdrH() + 8 || r.bottom > window.innerHeight) g.scrollIntoView({ block:"center", behavior:REDUCE ? "auto" : "smooth" });
+        g.focus({ preventScroll:true });
+      }
+    }
+  }
+
+  function bind(){
+    host.querySelectorAll(".stn").forEach(g => {
+      const n = +g.dataset.n;
+      const toggle = () => { if (cardN === n) closeCard(true); else openCard(n); };
+      g.addEventListener("click", toggle);
+      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); e.stopPropagation(); toggle(); } });
+    });
+  }
+
+  function render(force){
+    const m = host.clientWidth >= 900 && window.innerWidth >= 900 ? "wide" : "stack";
+    if (m === mode && !force) return;
+    mode = m;
+    host.classList.toggle("is-wide", m === "wide"); host.classList.toggle("is-stack", m === "stack");
+    L = m === "wide" ? layoutWide() : layoutStack();
+    draw(L); layer = q("#coins"); bind();
+    const keep = cardN;
+    snap(S.stopped ? 7 : S.cur);
+    if (keep != null) showCard(keep, false);
+  }
+
+  pause();
+  render(true);
+  if ("IntersectionObserver" in window){
+    new IntersectionObserver(es => es.forEach(e => { ENG.visible = e.isIntersecting; if (ENG.visible) wake(); }), { threshold:.12 }).observe(host);
+  } else { ENG.visible = true; }
+  let rt = 0;
+  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { render(false); if (cardN != null) placeCard(); }, 150); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (cardN != null) placeCard(); });
+})();
+
+/* ===== Broadsheet bar charts (inline SVG drawn at true pixel width) ===== */
+const COL = { ref:tok("--ink"), comp:tok("--teal"), exp:tok("--coral"), def:tok("--bar-default") };
+const TXT = { ref:tok("--ink"), comp:tok("--teal-deep"), exp:tok("--accent"), def:tok("--muted") };
+const PAPER = tok("--paper");
+const NAIVE = 0.3996;
+function chartFont(W){ return W < 520 ? 14 : (window.innerWidth >= 1600 ? 17 : 16); }
+
+function tuneChart(){
+  const el = document.getElementById("chartTune"); if (!el) return;
+  const rows = [["M1 USD/PHP", 0.501, 0.437], ["M2 + MA7", 0.491, 0.415], ["M3 + PH infl.", 0.899, 0.427], ["M4 + US infl.", 0.993, 0.456], ["M5 + WTI", 0.863, 0.524], ["M6 All inputs", 0.825, 0.662]];
+  const W = Math.max(280, el.clientWidth), fs = chartFont(W), lw = Math.round(fs * 0.62 * 14) + 10, vw = Math.round(fs * 3.4), rh = W < 520 ? 56 : 64, top = 34;
+  const H = top + rows.length * rh + 6, max = 1.0, x = v => lw + v / max * (W - lw - vw);
+  let s = '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Grouped bar chart of 3-seed mean test MAE, default then tuned: Model 1 0.501 to 0.437, Model 2 0.491 to 0.415, Model 3 0.899 to 0.427, Model 4 0.993 to 0.456, Model 5 0.863 to 0.524, Model 6 0.825 to 0.662. Dashed line marks Model 0 at 0.3996.">';
+  s += '<line x1="' + x(0) + '" x2="' + x(0) + '" y1="' + (top - 8) + '" y2="' + H + '" stroke="' + COL.ref + '" stroke-width="1"/>';
+  s += '<line x1="' + x(NAIVE) + '" x2="' + x(NAIVE) + '" y1="' + (top - 10) + '" y2="' + H + '" stroke="' + COL.ref + '" stroke-width="1.2" stroke-dasharray="4 4"/>';
+  s += '<text x="' + x(NAIVE) + '" y="' + (top - 16) + '" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="' + (fs - 2) + '" fill="' + COL.ref + '">Naive 0.3996</text>';
+  rows.forEach(([lab, d, t], i) => {
+    const y = top + i * rh + rh / 2;
+    s += '<text x="0" y="' + (y + fs * .35) + '" font-family="Roboto Mono, monospace" font-size="' + fs + '" fill="' + COL.ref + '">' + esc(lab) + "</text>";
+    [[d, "def", -8], [t, "comp", 8]].forEach(([v, g, dy]) => {
+      s += '<rect x="' + x(0) + '" y="' + (y + dy - 4.5) + '" width="' + (x(v) - x(0)).toFixed(1) + '" height="9" fill="' + COL[g] + '"/>';
+      s += '<text x="' + (x(v) + 8).toFixed(1) + '" y="' + (y + dy + fs * .33) + '" font-family="Roboto Mono, monospace" font-size="' + (fs - 1) + '" fill="' + TXT[g] + '" stroke="' + PAPER + '" stroke-width="4" paint-order="stroke"' + (g === "comp" ? ' font-weight="600"' : "") + ">" + v.toFixed(3) + "</text>";
+    });
+  });
+  el.innerHTML = s + "</svg>";
+}
+
+function shapChart(){
+  const el = document.getElementById("chartShap"); if (!el) return;
+  const rows = [["M1 USD/PHP", 60.7, "comp"], ["M2 + MA7", 62.9, "comp"], ["M3 + PH infl.", 75.8, "comp"], ["M4 + US infl.", 74.9, "comp"], ["M5 + WTI", 74.0, "exp"], ["M6 All inputs", 52.1, "exp"]];
+  const W = Math.max(280, el.clientWidth), fs = chartFont(W), lw = Math.round(fs * 0.62 * 14) + 10, vw = Math.round(fs * 3.6), rh = W < 520 ? 40 : 46, top = 10;
+  const H = top + rows.length * rh + 6, max = 100, x = v => lw + v / max * (W - lw - vw);
+  let s = '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Horizontal bar chart of the share of each prediction that comes from the latest week, by SHAP: Model 1 60.7%, Model 2 62.9%, Model 3 75.8%, Model 4 74.9%, Model 5 74.0%, Model 6 52.1%.">';
+  s += '<line x1="' + x(0) + '" x2="' + x(0) + '" y1="' + top + '" y2="' + H + '" stroke="' + COL.ref + '" stroke-width="1"/>';
+  rows.forEach(([lab, v, g], i) => {
+    const y = top + i * rh + rh / 2;
+    s += '<text x="0" y="' + (y + fs * .35) + '" font-family="Roboto Mono, monospace" font-size="' + fs + '" fill="' + COL.ref + '">' + esc(lab) + "</text>";
+    s += '<rect x="' + x(0) + '" y="' + (y - 5) + '" width="' + (x(v) - x(0)).toFixed(1) + '" height="10" fill="' + COL[g] + '"/>';
+    s += '<text x="' + (x(v) + 8).toFixed(1) + '" y="' + (y + fs * .35) + '" font-family="Roboto Mono, monospace" font-size="' + fs + '" fill="' + TXT[g] + '" stroke="' + PAPER + '" stroke-width="4" paint-order="stroke">' + v.toFixed(1) + "%</text>";
+  });
+  el.innerHTML = s + "</svg>";
+}
+
+(function charts(){
+  let lw = 0, t = 0;
+  const draw = () => { tuneChart(); shapChart(); lw = window.innerWidth; };
+  draw();
+  window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (window.innerWidth !== lw) draw(); }, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+})();
+</script>
+</body>
+</html>

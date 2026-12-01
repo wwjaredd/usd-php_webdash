@@ -2,1596 +2,704 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>USD/PHP Weekly Forecaster</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Weekly USD/PHP forecasts from LSTM models, refreshed automatically every Monday. CpEE 403 Data Mining final project, Batangas State University.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Peso Ledger · Project &amp; guide</title>
+<meta name="description" content="USD/PHP Weekly Forecaster: weekly LSTM forecasts of the USD/PHP closing rate, refreshed every Monday and Thursday. How to read the live dashboard. CpEE 403 Data Mining final project, Batangas State University, Alangilan.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Roboto:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600&family=Roboto+Mono:wght@400;500;600&display=swap">
 <style>
-/* Layout: editorial single column, one wide "blueprint board" for the system diagram.
-   Red = USD/PHP and actuals. Teal = forecasts and pipeline. Single light theme on purpose (projector). */
-:root {
-  --ink: #5E121F;
-  --accent: #9F1D35;
-  --coral: #D82F4E;
-  --teal-deep: #115D50;
-  --teal: #1D9F87;
-  --mint: #30D9BA;
-  --bg: #F8F4F5;
-  --surface: #FFFFFF;
-  --text: #2A1A1E;
-  --muted: #6B4C53;
-  --line: #E7DADD;
-  --line-strong: #CDB8BD;
-  --wire-todo: #A3888F;
-  --red-wash: #F6E5E9;
-  --teal-wash: #E3F3EF;
-  --ph-bg: #F3ECEE;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-num: "Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --nav-h: 56px;
-  --gutter: 24px;
-  color-scheme: light;
+/* ==========================================================================
+   THE PESO LEDGER — shared styles (identical block in index.html and system.html)
+   ========================================================================== */
+:root{
+  --ink:#5E121F; --accent:#9F1D35; --coral:#D82F4E;
+  --teal-deep:#115D50; --teal:#1D9F87; --mint:#30D9BA; --paper:#F8F4F5;
+  --muted:#7A3A47;                     /* ink tint for secondary text, 7.6:1 on paper */
+  --rule:rgba(94,18,31,.15);           /* ledger hairline */
+  --rule-strong:rgba(94,18,31,.45);
+  --guide:rgba(94,18,31,.055);         /* 12-column guide lines */
+  --wash:rgba(94,18,31,.035);
+  --bar-default:rgba(94,18,31,.55);  /* 3.5:1 on paper: meets non-text contrast */
+  --f-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --f-text:"DM Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --f-mono:"Roboto Mono", ui-monospace, Consolas, "Courier New", monospace;
+  --gut:clamp(16px, 4vw, 72px);
+  --gap:clamp(12px, 1.5vw, 28px);
+  --hdr:110px;                         /* set by JS to the sticky header height */
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-text);font-size:1.1875rem;line-height:1.55;overflow-x:clip;font-optical-sizing:auto}
+@media (min-width:1600px){body{font-size:1.2812rem}}
+@media (max-width:640px){body{font-size:1.0625rem}}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;font-optical-sizing:auto;margin:0;color:var(--ink);text-wrap:balance}
+p,dd,li,figcaption{text-wrap:pretty}
+::selection{background:rgba(29,159,135,.3);color:var(--ink)}
+html{scrollbar-color:var(--ink) var(--paper)}
+p{margin:0 0 1em}
+img,svg{display:block;max-width:100%}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums lining-nums}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:3px solid var(--teal-deep);outline-offset:3px}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--ink);color:var(--paper);padding:10px 14px;text-decoration:none;border-radius:2px}
+.skip:focus{top:12px}
+
+/* ---- Links: hairline underline at rest, solid underline draws in L→R on hover ---- */
+a{color:inherit}
+.ul{color:var(--accent);text-decoration:underline;text-decoration-color:rgba(159,29,53,.35);text-decoration-thickness:1px;text-underline-offset:.18em;
+  background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .35s ease}
+.ul:hover,.ul:focus-visible{background-size:100% 1.5px;text-decoration-color:transparent}
+
+/* ---- Buttons: rectangular, ink outline that fills on hover ---- */
+.btn{display:inline-flex;align-items:center;gap:.45em;min-height:44px;padding:.55em 1.05em;border:1.5px solid var(--ink);border-radius:2px;
+  background:transparent;color:var(--ink);font:500 1rem/1.2 var(--f-text);letter-spacing:.01em;text-decoration:none;cursor:pointer;
+  transition:background-color .2s ease,color .2s ease,border-color .2s ease;white-space:nowrap}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.btn-accent:hover{background:var(--ink);border-color:var(--ink)}
+.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.btn[aria-disabled="true"]:hover{background:transparent;color:var(--ink)}
+.btn-sm{min-height:36px;font-size:0.875rem;padding:.4em .8em}
+
+/* ---- Masthead (scrolls away) ---- */
+.masthead{background:var(--ink);color:var(--paper)}
+.masthead .wrap{display:flex;justify-content:space-between;align-items:center;gap:6px 24px;flex-wrap:wrap;padding-block:13px}
+.mast-name{margin:0;font-size:0.9375rem;line-height:1.3}
+.mast-name b{font-family:var(--f-display);font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.mast-name span{color:var(--mint);letter-spacing:.02em}
+.mast-issue{margin:0;font-family:var(--f-mono);font-size:0.8125rem;letter-spacing:.04em}
+.double-rule{height:5px;margin-top:3px;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+
+/* ---- Sticky header: navigation + ticker ---- */
+.nav{position:sticky;top:0;z-index:41;background:var(--paper);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;padding-block:13px}
+.nav-links{display:flex;gap:6px 30px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.nav-links a{display:inline-block;padding:8px 0;font-weight:500;font-size:1.0625rem;text-decoration:none;color:var(--ink);
+  background:linear-gradient(currentColor,currentColor) 0 calc(100% - 4px)/0 2px no-repeat;transition:background-size .35s ease}
+.nav-links a:hover{background-size:100% 2px}
+.nav-links a[aria-current="page"]{background-size:100% 2px}
+.nav-links .sym{font-family:var(--f-display);color:var(--accent);margin-right:.2em}
+.nav-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+.ticker{position:sticky;top:var(--navh,62px);z-index:40;background:var(--paper);display:flex;align-items:stretch;border-bottom:1px solid var(--rule);font-family:var(--f-mono);font-size:0.875rem;letter-spacing:.03em;min-height:38px}
+.ticker-label{flex:none;display:flex;align-items:center;padding:0 14px 0 var(--gut);border-right:1px solid var(--rule);
+  font:700 0.75rem/1.2 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ticker-view{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;padding-inline:12px;background:var(--paper)}
+.ticker-view::before,.ticker-view::after{content:"";position:absolute;top:0;bottom:0;width:40px;z-index:1;pointer-events:none}
+.ticker-view::before{left:0;background:linear-gradient(90deg,var(--paper),rgba(248,244,245,0))}
+.ticker-view::after{right:0;background:linear-gradient(270deg,var(--paper),rgba(248,244,245,0))}
+.ticker-track{display:flex;width:max-content;animation:tick 70s linear infinite}
+.ticker-set{display:flex;align-items:center;gap:22px;padding-right:22px;white-space:nowrap;text-transform:uppercase}
+.ticker-set b{font-weight:600}
+.ticker-set .sep{color:var(--accent)}
+.ticker-set a{color:var(--teal-deep);font-weight:600;text-decoration:underline;text-decoration-color:rgba(17,93,80,.35);text-underline-offset:.2em}
+.ticker-set a:hover{text-decoration-color:currentColor}
+.ticker:hover .ticker-track,.ticker:focus-within .ticker-track,.ticker.is-paused .ticker-track{animation-play-state:paused}
+.ticker-btn{flex:none;border:0;border-left:1px solid var(--rule);background:transparent;color:var(--ink);font:500 0.75rem var(--f-mono);letter-spacing:.08em;
+  text-transform:uppercase;padding:0 var(--gut) 0 14px;cursor:pointer;min-width:44px}
+.ticker-btn:hover{background:var(--ink);color:var(--paper)}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media (max-width:760px){.ticker-label .lg{display:none}}
+/* Small or short screens: only the nav stays pinned; very short screens pin nothing */
+@media (max-width:760px),(max-height:620px){.ticker{position:relative;top:auto}}
+@media (max-height:480px){.nav{position:relative}}
+@media (max-width:640px){.nav .wrap{padding-block:7px}.nav-actions .long{display:none}}
+@media (min-width:641px){.nav-actions .short{display:none}}
+/* Reduced motion: the ticker rests as a static, wrapped strip */
+@media (prefers-reduced-motion:reduce){
+  .ticker-track{animation:none;width:auto}
+  .ticker-set{flex-wrap:wrap;white-space:normal;row-gap:2px;padding-block:6px}
+  .ticker-set[aria-hidden="true"],.ticker-btn{display:none}
+  .ticker-view::before,.ticker-view::after{display:none}
 }
 
-* { box-sizing: border-box; }
-html {
-  /* Type scales with width and, on short screens, with height so each slide fits one screen */
-  font-size: clamp(17px, 0.6vw + 12px, 22px);
-  -webkit-text-size-adjust: 100%;
+/* ---- Ledger grid ---- */
+.wrap{max-width:1760px;margin-inline:auto;padding-inline:var(--gut);position:relative}
+main.wrap{overflow-x:clip}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap)}
+.guides{position:absolute;inset:0 var(--gut);display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap);pointer-events:none;z-index:0}
+.guides span{border-left:1px solid var(--guide)}
+.guides span:last-child{border-right:1px solid var(--guide)}
+.sec{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;
+  min-height:calc(100vh - var(--hdr));min-height:calc(100svh - var(--hdr));scroll-margin-top:var(--hdr);
+  border-top:1px solid var(--rule);padding-block:clamp(40px,7vh,96px)}
+.sec:first-of-type{border-top:0}
+.sec-head{margin-bottom:clamp(28px,4.5vh,60px);align-items:start}
+.sec-no{grid-column:1/3;margin:0;font-family:var(--f-display);font-weight:600;font-size:clamp(1.75rem,1rem + 1.5vw,2.875rem);line-height:1;color:var(--accent);
+  font-variant-numeric:lining-nums;padding-top:.15em}
+.sec-titles{grid-column:3/13}
+h2{font-size:clamp(2rem,1.2rem + 1.9vw,3.125rem);line-height:1.08;letter-spacing:-.012em;max-width:24ch}
+h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.005em}
+.main{grid-column:3/10}
+.aside{grid-column:10/13}
+.full{grid-column:3/13}
+.lede{font-size:1.12em;max-width:56ch}
+.main p{max-width:64ch}
+
+/* Sidenotes: margin column, italic, thin rule */
+.note{margin:0 0 1.2em;padding-top:.55em;border-top:1px solid var(--rule-strong);font:italic 400 1rem/1.5 var(--f-text);color:var(--muted);max-width:36ch}
+.note .n{font:normal 600 0.75rem var(--f-mono);color:var(--accent);margin-right:.45em;font-style:normal}
+
+/* Stamps */
+.stamp{display:inline-block;transform:rotate(-2deg);border:2px solid currentColor;outline:1px solid currentColor;outline-offset:2px;
+  padding:.32em .6em .28em;font:700 0.75rem/1 var(--f-text);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;color:var(--ink);background:transparent}
+.stamp-ref{color:var(--ink)}
+.stamp-comp{color:var(--teal-deep);border-color:var(--teal);outline-color:var(--teal)}
+.stamp-exp{color:var(--accent);border-color:var(--coral);outline-color:var(--coral)}
+
+/* Pull figures */
+.pull{margin:0}
+.pull .fig{display:block;font-family:var(--f-display);font-weight:600;font-size:clamp(3.5rem,1.6rem + 5vw,8rem);line-height:.92;letter-spacing:-.025em;
+  font-variant-numeric:lining-nums tabular-nums;color:var(--ink)}
+.pull figcaption,.pull .cap{display:block;margin-top:.7em;padding-top:.6em;border-top:1px solid var(--rule-strong);font-size:.88em;line-height:1.45;color:var(--muted);max-width:34ch}
+
+/* Charts */
+.chart-title{margin:0 0 10px;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.takeaway{margin:12px 0 0;font-style:italic;color:var(--muted);max-width:52ch}
+.chart{margin:0}
+.chart svg{width:100%;height:auto;overflow:visible}
+
+/* Placeholders */
+.ph{border:1.5px dashed var(--rule-strong);background:var(--wash);border-radius:2px;padding:20px 22px;color:var(--muted)}
+.ph h3{margin:0 0 .6em;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.ph p{margin:0;font-style:italic}
+
+/* Footer */
+.foot{position:relative;z-index:1;border-top:4px double var(--ink);padding-block:48px 64px}
+.foot-grid{row-gap:28px;align-items:end}
+.foot-id{grid-column:1/7;font-size:1rem;color:var(--muted)}
+.foot-id strong{display:block;color:var(--ink);font-family:var(--f-display);font-weight:600;font-size:1.5rem;margin-bottom:6px}
+.foot-id p{margin:0 0 .3em}
+.foot-act{grid-column:7/13;display:flex;flex-direction:column;align-items:flex-end;gap:18px}
+.foot-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.foot-next{font-family:var(--f-display);font-weight:600;font-size:clamp(1.625rem,1rem + 1.4vw,2.5rem);line-height:1.1;text-decoration:none;color:var(--ink);
+  background:linear-gradient(currentColor,currentColor) 0 100%/0 2px no-repeat;transition:background-size .35s ease;padding-bottom:4px}
+.foot-next:hover,.foot-next:focus-visible{background-size:100% 2px}
+
+/* Presentation dots */
+.dots{position:fixed;right:max(8px,calc(var(--gut) / 2 - 14px));top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.dots button{position:relative;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:transparent;cursor:pointer}
+.dots button::before{content:"";width:9px;height:9px;border:1.5px solid var(--ink);border-radius:50%;background:var(--paper);transition:height .25s ease,background-color .25s ease}
+.dots button[aria-current="true"]::before{background:var(--ink);height:20px;border-radius:5px}
+.dots .lbl{position:absolute;right:32px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--paper);border:1px solid var(--ink);border-radius:2px;
+  padding:3px 8px;font:500 0.75rem var(--f-mono);color:var(--ink);opacity:0;pointer-events:none;transition:opacity .15s}
+.dots button:hover .lbl,.dots button:focus-visible .lbl{opacity:1}
+
+/* Responsive collapse */
+@media (max-width:1099px){
+  .guides{display:none}
+  .grid>*{grid-column:1/-1 !important}
+  .sec-no{font-size:1.375rem;margin-bottom:10px;padding-top:0}
+  .aside{margin-top:8px}
+  .note{max-width:60ch}
+  .foot-act{align-items:flex-start}
+  .foot-btns{justify-content:flex-start}
 }
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
+@media (max-width:899px){.dots{display:none}}
+@media (max-width:640px){
+  .nav .wrap{gap:4px 16px}
+  .nav-links{gap:2px 18px}
+  .nav-links a{font-size:0.9375rem}
+  .btn{font-size:0.875rem;min-height:40px;padding:.45em .8em}
 }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 1rem;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-}
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  height: env(safe-area-inset-top, 0px);
-  z-index: 60;
-  background: var(--bg);
-}
-h1, h2, h3, h4 { color: var(--ink); text-wrap: balance; margin: 0; line-height: 1.12; letter-spacing: -0.015em; }
-p { margin: 0; }
-a { color: var(--accent); }
-code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.88em; background: var(--ph-bg); padding: 0.08em 0.35em; border-radius: 4px; color: var(--ink); overflow-wrap: anywhere; }
-.n, .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
-.skip:focus-visible { position: fixed; top: 10px; left: 10px; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; z-index: 100; background: var(--ink); color: #fff; padding: 0.6rem 1rem; border-radius: 6px; font-weight: 600; text-decoration: none; outline-color: var(--accent); }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}}
 
-.wrap {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
-}
-.wrap--wide { max-width: 1680px; }
-@media (max-width: 600px) { :root { --gutter: 16px; } }
-
-/* ---------- Buttons ---------- */
-.btn {
-  display: inline-flex; align-items: center; gap: 0.5em;
-  padding: 0.72em 1.15em;
-  border-radius: 6px;
-  font: 600 0.95rem/1.1 var(--font-sans);
-  text-decoration: none;
-  border: 1.5px solid transparent;
-  cursor: pointer;
-  transition: background-color .15s, color .15s, border-color .15s;
-  white-space: nowrap;
-}
-.btn--primary { background: var(--accent); color: #fff; }
-.btn--primary:hover { background: var(--ink); }
-.btn--ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
-.btn--ghost:hover { background: var(--ink); color: #fff; }
-.btn--sm { padding: 0.5em 0.9em; font-size: 0.85rem; }
-.btn[aria-disabled="true"] { cursor: not-allowed; }
-
-/* ---------- Nav ---------- */
-.nav {
-  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50;
-  background: rgba(248, 244, 245, 0.94);
-  backdrop-filter: saturate(140%) blur(8px);
-  -webkit-backdrop-filter: saturate(140%) blur(8px);
-  border-bottom: 1px solid var(--line);
-}
-.nav__inner { display: flex; align-items: center; gap: 1.25rem; min-height: var(--nav-h); }
-.brand { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; min-width: 44px; text-decoration: none; color: var(--ink); font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
-.brand__mark { display: inline-flex; gap: 3px; align-items: flex-end; height: 18px; }
-.brand__mark i { display: block; width: 5px; border-radius: 1px; }
-.brand__mark i:nth-child(1) { height: 10px; background: var(--accent); }
-.brand__mark i:nth-child(2) { height: 16px; background: var(--accent); }
-.brand__mark i:nth-child(3) { height: 13px; background: var(--teal); }
-.nav__links { display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
-.nav__links::-webkit-scrollbar { display: none; }
-.nav__links a {
-  display: block; padding: 0.45rem 0.7rem; border-radius: 5px;
-  color: var(--muted); text-decoration: none; font-size: 0.88rem; font-weight: 500; white-space: nowrap;
-  position: relative;
-}
-.nav__links a:hover { color: var(--ink); background: var(--red-wash); }
-.nav__links a[aria-current="true"] { color: var(--ink); font-weight: 700; }
-.nav__links a[aria-current="true"]::after { content: ""; position: absolute; left: 0.7rem; right: 0.7rem; bottom: 0.1rem; height: 2px; background: var(--accent); }
-.nav .btn { flex: none; }
-.short { display: none; }
-@media (max-width: 760px) {
-  .brand__text { display: none; }
-  .nav__links { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 20px; }
-  .nav__inner { gap: 0.5rem; }
-  .long { display: none; }
-  .short { display: inline; }
-}
-
-/* ---------- Sections ---------- */
-section { scroll-margin-top: calc(var(--nav-h) + 12px); }
-.section { padding-block: clamp(3.5rem, 7vw, 6.5rem); border-top: 1px solid var(--line); }
-.eyebrow { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.9rem; }
-.eyebrow--teal { color: var(--teal-deep); }
-.section h2 { font-size: clamp(1.9rem, 3.4vw, 3rem); font-weight: 700; max-width: 22ch; }
-.lede { font-size: 1.15rem; color: var(--muted); max-width: 62ch; margin-top: 1rem; }
-.section__head { margin-bottom: clamp(2rem, 4vw, 3rem); }
-
-/* ---------- Hero ---------- */
-.hero { padding-block: clamp(3rem, 8vw, 7rem) clamp(3rem, 6vw, 5rem); }
-.hero__grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: end; }
-.hero h1 { font-size: clamp(2.7rem, 6.4vw, 6rem); font-weight: 700; letter-spacing: -0.035em; line-height: 0.98; }
-.hero h1 .pair { color: var(--accent); }
-.hero h1 .slash { color: var(--coral); font-weight: 500; }
-.hero__desc { font-size: clamp(1.15rem, 1.6vw, 1.4rem); margin-top: 1.4rem; max-width: 36ch; color: var(--text); }
-.hero__meta { margin-top: 1.4rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; color: var(--muted); font-size: 0.95rem; }
-.hero__meta .sep { color: var(--line-strong); }
-.hero__ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
-
-.ticket { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.4rem 1.5rem; }
-.ticket__label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--teal-deep); display: flex; align-items: center; gap: 0.5rem; }
-.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 0 rgba(29,159,135,.5); }
-@media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 2.4s 4; } }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(29,159,135,.45); } 70% { box-shadow: 0 0 0 9px rgba(29,159,135,0); } 100% { box-shadow: 0 0 0 0 rgba(29,159,135,0); } }
-.ticket__when { font-size: 1.5rem; font-weight: 700; color: var(--ink); margin-top: 0.5rem; line-height: 1.2; }
-.ticket__in { color: var(--muted); margin-top: 0.25rem; font-size: 0.95rem; }
-.ticket__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.25rem; margin: 1.3rem 0 0; padding-top: 1.2rem; border-top: 1px dashed var(--line-strong); }
-.ticket__facts dt { font-size: 0.78rem; color: var(--muted); }
-.ticket__facts dd { margin: 0.1rem 0 0; font-size: 1.05rem; font-weight: 600; color: var(--ink); }
-.ticket__facts dd .big { font-size: 1.5rem; font-weight: 500; }
-.ticket__facts .red { color: var(--accent); }
-.ticket__facts .teal { color: var(--teal-deep); }
-.ticket__facts dd.vs { font-size: 0.85rem; font-weight: 500; color: var(--muted); margin-top: 0.2rem; }
-
-/* ---------- Placeholders ---------- */
-.ph {
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 8px;
-  background: repeating-linear-gradient(-45deg, var(--ph-bg) 0 10px, var(--bg) 10px 20px);
-  padding: 1.2rem 1.3rem;
-  color: var(--muted);
-}
-.ph__tag { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line-strong); background: var(--surface); padding: 0.15em 0.55em; border-radius: 3px; margin-bottom: 0.7rem; }
-.ph h3 { font-size: 1.15rem; color: var(--ink); margin-bottom: 0.5rem; }
-.ph p, .ph li { font-style: italic; }
-.ph ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
-.ph-inline { font-style: italic; color: var(--muted); background: var(--ph-bg); border: 1px dashed var(--line-strong); border-radius: 4px; padding: 0 0.35em; white-space: nowrap; }
-.bg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.75rem, 2vh, 1.25rem); }
-.bg-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: clamp(1rem, 2.2vh, 1.4rem) 1.3rem; min-width: 0; }
-.bg-card--wide { grid-column: 1 / -1; border-left: 4px solid var(--accent); }
-.bg-card h3 { font-size: 1.15rem; margin-bottom: 0.6rem; }
-.bg-card--wide p { max-width: 95ch; }
-.bg-card ol, .bg-card ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.92rem; line-height: 1.45; }
-.bg-card li::marker { color: var(--accent); font-weight: 700; }
-.who { margin: 0; display: grid; gap: 0.45rem; font-size: 0.92rem; line-height: 1.45; }
-.who dt { font-weight: 700; color: var(--ink); }
-.who dd { margin: 0; color: var(--text); }
-.hero__team { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); max-width: 62ch; line-height: 1.5; }
-.footer .members { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 0.15rem 1.5rem; font-size: 0.88rem; color: #F3DDE2; }
-.footer .members li { white-space: nowrap; }
-
-/* ---------- Reading guide ---------- */
-.pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
-.page-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.4rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-.page-card__top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.page-card__letter { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--teal-deep); }
-.page-card h3 { font-size: 1.35rem; }
-.sketch { background: var(--bg); border-radius: 6px; padding: 0.6rem 0.6rem 0.3rem; }
-.sketch svg { display: block; width: 100%; height: auto; }
-.sketch figcaption { font-size: 0.72rem; color: var(--muted); text-align: right; margin-top: 0.15rem; }
-.read { display: grid; gap: 0.9rem; margin: 0; }
-.read dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.read dd { margin: 0.2rem 0 0; }
-.note { margin-top: 1.5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; background: var(--teal-wash); border-radius: 8px; padding: 1.1rem 1.3rem; }
-.note__tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--teal-deep); padding: 0.25em 0.6em; border-radius: 4px; margin-top: 0.15rem; }
-
-.sub-h { font-size: 1.45rem; margin-top: clamp(3rem, 6vw, 4.5rem); margin-bottom: 1.25rem; }
-.sub-h small { display: block; font-size: 0.95rem; color: var(--muted); font-weight: 400; letter-spacing: 0; margin-top: 0.35rem; }
-
-.gloss { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; border-top: 1px solid var(--line); }
-.gloss details { border-bottom: 1px solid var(--line); }
-.gloss summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.75rem; padding: 0.95rem 0.25rem; }
-.gloss summary::-webkit-details-marker { display: none; }
-.gloss summary:hover .term { color: var(--accent); }
-.gloss .term { font-weight: 700; color: var(--ink); font-size: 1.05rem; }
-.gloss .judge { margin-left: auto; font-size: 0.78rem; font-weight: 600; color: var(--teal-deep); background: var(--teal-wash); padding: 0.2em 0.6em; border-radius: 3px; white-space: nowrap; }
-.gloss .chev { width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); flex: none; transition: transform .2s; }
-.gloss details[open] .chev { transform: rotate(-135deg) translateX(-2px); }
-.gloss .def { padding: 0 0.25rem 1.1rem; color: var(--text); max-width: 60ch; }
-.gloss .def p + p { margin-top: 0.4rem; color: var(--muted); }
-
-.groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
-.group { padding: 1.1rem 0 0; border-top: 3px solid var(--line-strong); }
-.group--ref { border-top-color: var(--accent); }
-.group--cmp { border-top-color: var(--teal-deep); }
-.group--exp { border-top-color: var(--teal); }
-.group h4 { font-size: 1.1rem; }
-.group .models { font-weight: 600; color: var(--muted); margin-top: 0.15rem; }
-.group p:last-child { margin-top: 0.5rem; }
-
-.wrap--results { max-width: 1480px; }
-.results { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1.2rem, 3vw, 2rem); }
-.results h4 { font-size: 1.35rem; margin-bottom: 0.3rem; }
-.results .cap { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
-.table-scroll { overflow-x: auto; position: relative; background: linear-gradient(90deg, var(--surface) 30%, rgba(255,255,255,0)) left / 24px 100% no-repeat local, linear-gradient(270deg, var(--surface) 30%, rgba(255,255,255,0)) right / 24px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(94,18,31,.16), transparent) left / 10px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(94,18,31,.16), transparent) right / 10px 100% no-repeat scroll; }
-table.mae { width: 100%; border-collapse: collapse; font-size: 0.95rem; min-width: 460px; }
-table.mae th { text-align: left; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 0.5rem 0.55rem; border-bottom: 1.5px solid var(--line-strong); white-space: nowrap; }
-table.mae td:nth-child(2) { white-space: nowrap; }
-table.mae td { padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-table.mae th.r, table.mae td.r { text-align: right; }
-table.mae td.r { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-table.mae .model { font-weight: 700; color: var(--ink); white-space: nowrap; }
-table.mae tr.sel td { background: var(--teal-wash); }
-table.mae tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--teal-deep); }
-table.mae tr.ref .model { color: var(--accent); }
-.tag-sel { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: var(--teal-deep); padding: 0.12em 0.45em; border-radius: 3px; margin-left: 0.35rem; vertical-align: 1px; }
-.bar { position: relative; height: 10px; background: var(--bg); border-radius: 2px; min-width: 56px; }
-.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--line-strong); }
-tr.ref .bar i { background: var(--accent); }
-tr.sel .bar i { background: var(--teal-deep); }
-.takeaways { display: grid; gap: 0.9rem; margin: 0; padding: 0; list-style: none; }
-.takeaways li { padding-left: 1.1rem; position: relative; }
-.takeaways li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; background: var(--accent); border-radius: 1px; }
-.takeaways strong { color: var(--ink); }
-.takeaways .lead { font-size: 1.12rem; font-weight: 600; color: var(--ink); padding-left: 0; }
-.takeaways .lead::before { display: none; }
-
-/* ---------- System diagram ---------- */
-.sys__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: end; margin-bottom: 1.5rem; }
-.legend { display: flex; flex-wrap: wrap; gap: 0.6rem 1.3rem; font-size: 0.88rem; color: var(--muted); list-style: none; margin: 0; padding: 0; }
-.legend li { display: flex; align-items: center; gap: 0.45rem; }
-.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; }
-.sw--data { background: var(--accent); }
-.sw--proc { background: var(--teal-deep); }
-.sw--dash { width: 26px; height: 0; border-top: 2px dashed var(--teal-deep); border-radius: 0; }
-.sw--pkt { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgba(48,217,186,.45); }
-
-.controls {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--nav-h)); z-index: 20;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem;
-  background: var(--bg);
-  padding-block: 0.7rem;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 1rem;
-}
-.ctl { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; min-width: 44px; justify-content: center; padding: 0.55rem 0.9rem; border-radius: 6px; border: 1.5px solid var(--teal-deep); background: var(--surface); color: var(--teal-deep); font: 600 0.9rem/1 var(--font-sans); cursor: pointer; }
-.ctl:hover { background: var(--teal-wash); }
-.ctl--play { background: var(--teal-deep); color: #fff; min-width: 6.4rem; justify-content: center; }
-.ctl--play:hover { background: #0b4339; }
-.ctl svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
-.ctl-group { display: flex; gap: 0.45rem; flex-wrap: wrap; }
-.stage { flex: 1; min-width: 220px; display: grid; gap: 0.35rem; }
-.stage__text { font-size: 0.95rem; color: var(--text); }
-.stage__text b { color: var(--ink); }
-.stage__text .keys { color: var(--muted); }
-@media (hover: none) { .stage__text .keys { display: none; } }
-.stage__count { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--teal-deep); font-weight: 500; }
-.ticks { display: flex; gap: 3px; height: 6px; }
-.ticks span { flex: 1; border-radius: 1px; background: var(--line); }
-.ticks span.gap { flex: 0 0 8px; background: transparent; }
-.ticks span.on { background: var(--teal); }
-.ticks span.cur { background: var(--teal-deep); }
-.rm-note { font-size: 0.85rem; color: var(--muted); width: 100%; }
-
-.sys { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; align-items: start; }
-.board-scroll { min-width: 0; }
-.board {
-  position: relative;
-  background-color: var(--surface);
-  background-image: radial-gradient(var(--line) 1.1px, transparent 1.1px);
-  background-size: 22px 22px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 1.6rem 2.6rem 1.8rem 1.6rem;
-  --cols: 6;
-  --cgap: 40px;
-  --rgap: 40px;
-}
-.board svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
-.lane + .lane { margin-top: 72px; }
-.lane__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin-bottom: 1rem; position: relative; z-index: 2; }
-.lane__name { font-size: 1.1rem; font-weight: 700; color: var(--ink); background: var(--surface); padding-right: 0.3rem; }
-.lane__name .n { color: var(--teal-deep); }
-.lane__where { font-size: 0.88rem; color: var(--muted); background: var(--surface); }
-.lane__grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--cgap); row-gap: var(--rgap); position: relative; z-index: 2; }
-
-.node {
-  appearance: none; -webkit-appearance: none;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem;
-  text-align: left;
-  min-height: 92px; min-width: 0;
-  padding: 0.7rem 0.8rem 0.8rem;
-  background: var(--surface);
-  border: 1.5px solid var(--line-strong);
-  border-radius: 9px;
-  font-family: var(--font-sans);
-  color: var(--text);
-  cursor: pointer;
-  text-decoration: none;
-  transition: border-color .2s, box-shadow .2s, transform .2s;
-}
-.node:hover { border-color: var(--teal-deep); }
-.node__step { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; padding: 0.15em 0.45em; border-radius: 3px; border: 1.5px solid var(--teal-deep); color: var(--teal-deep); line-height: 1.2; }
-.node--data .node__step { border-color: var(--accent); color: var(--accent); }
-.node__label { font-size: clamp(15px, 0.85rem, 19px); font-weight: 700; color: var(--ink); line-height: 1.22; overflow-wrap: break-word; }
-.node__sub { font-size: clamp(14px, 0.78rem, 17px); color: var(--muted); line-height: 1.25; }
-.node.is-done .node__step { background: var(--teal-deep); color: #fff; }
-.node--data.is-done .node__step { background: var(--accent); color: #fff; }
-.node.is-current { border-color: var(--teal-deep); border-width: 2px; box-shadow: 0 0 0 5px rgba(48,217,186,.35); }
-.node--data.is-current { border-color: var(--accent); box-shadow: 0 0 0 5px rgba(216,47,78,.18); }
-.node.is-current .node__step { background: var(--teal-deep); color: #fff; }
-.node--data.is-current .node__step { background: var(--accent); color: #fff; }
-.node.is-todo .node__label { color: var(--muted); }
-.node--end { background: var(--accent); border-color: var(--accent); color: #fff; }
-.node--end .node__label, .node--end .node__sub { color: #fff; }
-.node--end .node__step { border-color: #fff; color: #fff; }
-.node--end:hover { background: var(--ink); border-color: var(--ink); }
-.node--end.is-todo .node__label { color: #fff; }
-.node--end.is-current { box-shadow: 0 0 0 5px rgba(216,47,78,.3); border-color: var(--ink); }
-.node--end.is-done .node__step, .node--end.is-current .node__step { background: #fff; color: var(--accent); }
-
-.wire { fill: none; stroke-width: 2; stroke-linecap: round; transition: stroke .3s; }
-.wire.done { stroke: var(--teal-deep); }
-.wire.todo { stroke: var(--wire-todo); }
-.wire.bridge { stroke-dasharray: 7 6; }
-.wire-label { font: 600 16px var(--font-sans); fill: var(--teal-deep); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; }
-.wire-label.todo { fill: var(--muted); }
-
-/* Panel */
-.panel {
-  position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--nav-h) + 84px);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 1.3rem 1.3rem 1.4rem;
-  max-height: calc(100vh - var(--nav-h) - 110px); overflow: auto;
-}
-.panel__close { display: none; }
-.panel__eyebrow { display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal-deep); }
-.panel__eyebrow.red { color: var(--accent); }
-.panel h3 { font-size: 1.4rem; margin: 0.5rem 0 0.9rem; }
-.panel h3:focus { outline: none; }
-.panel h3:focus-visible { outline: 3px solid var(--ink); }
-.facts { margin: 0; display: grid; gap: 0.85rem; }
-.facts dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.facts dd { margin: 0.2rem 0 0; font-size: 0.95rem; }
-.facts ul { margin: 0.1rem 0 0; padding-left: 1.05rem; display: grid; gap: 0.3rem; }
-.panel__note { margin-top: 1rem; font-size: 0.9rem; background: var(--teal-wash); border-radius: 6px; padding: 0.7rem 0.85rem; color: var(--text); }
-.panel__note.warn { background: var(--red-wash); }
-.panel .btn { margin-top: 1rem; }
-.panel__hint { font-size: 0.88rem; color: var(--muted); margin-top: 1rem; }
-.split { margin-top: 1rem; }
-.split__bar { display: flex; height: 26px; border-radius: 4px; overflow: hidden; }
-.split__bar span { display: flex; align-items: center; justify-content: center; font: 500 0.72rem var(--font-num); color: #fff; }
-.split__bar .tr { background: var(--teal-deep); }
-.split__bar .va { background: var(--teal); color: var(--ink); }
-.split__bar .te { background: var(--accent); }
-.split__legend { display: grid; gap: 0.25rem; margin-top: 0.55rem; font-size: 0.82rem; color: var(--muted); }
-.split__legend b { color: var(--ink); font-weight: 600; }
-
-.scrim { display: none; }
-
-@media (max-width: 1099px) {
-  .sys { grid-template-columns: minmax(0, 1fr); }
-  .panel {
-    position: fixed; z-index: 70; top: auto; left: 0; right: 0; bottom: 0;
-    max-height: 72vh; border-radius: 14px 14px 0 0; border-bottom: 0;
-    padding: 1.2rem max(20px, env(safe-area-inset-right, 0px)) calc(1.4rem + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
-    box-shadow: 0 -10px 40px rgba(94,18,31,.18);
-    transform: translateY(105%); visibility: hidden;
-    transition: transform .25s ease, visibility 0s linear .25s;
-  }
-  .panel.is-open { transform: none; visibility: visible; transition: transform .25s ease; }
-  .panel__close { display: inline-flex; position: absolute; top: 0.8rem; right: max(14px, env(safe-area-inset-right, 0px)); }
-  .scrim.is-open { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(42,26,30,.35); }
-}
-@media (max-width: 640px) {
-  .board { padding: 1.1rem 2.4rem 1.3rem 1rem; --rgap: 30px; }
-  .controls { gap: 0.5rem; }
-  .ctl { padding: 0.55rem 0.7rem; }
-  .ctl .lbl { display: none; }
-  .ctl--play .lbl { display: inline; }
-  .stage { min-width: 100%; order: 3; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; }
+/* ==========================================================================
+   PAGE 1 — Project & guide
+   ========================================================================== */
+.hero{overflow:visible}
+.rosette-wrap{position:absolute;z-index:0;pointer-events:none;width:min(980px,96vh,88vw);aspect-ratio:1/1;right:-14%;top:50%;transform:translateY(-50%)}
+.rosette-wrap svg{width:100%;height:100%}
+@media (prefers-reduced-motion:no-preference){.rosette-wrap svg{animation:spin 480s linear infinite;will-change:transform}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero-grid{position:relative;z-index:1;align-items:start}
+.hero-main{grid-column:3/12}
+.hero h1{font-size:clamp(2.75rem,1.2rem + 5vw,5.75rem);line-height:1.0;letter-spacing:-.022em;max-width:15ch;margin-bottom:.32em}
+.hero .dek{font-size:clamp(1.25rem,1rem + .55vw,1.6875rem);line-height:1.45;max-width:36ch;margin-bottom:1.1em}
+.byline{margin-top:clamp(24px,4vh,44px);font-size:.86em;color:var(--muted);max-width:70ch;padding-top:.8em;border-top:1px solid var(--rule)}
+.byline b{color:var(--ink);font-weight:500}
+/* Invitation block: points to the live numbers instead of repeating them */
+.invite{max-width:760px;margin:clamp(24px,4vh,48px) 0 clamp(20px,3vh,32px);padding:18px 0 22px;border-top:4px double var(--ink);border-bottom:1px solid var(--ink)}
+.invite h2{margin:0 0 .5em;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--teal-deep);max-width:none}
+.invite p{font-family:var(--f-display);font-weight:600;font-size:clamp(1.375rem,1rem + 1vw,2.125rem);line-height:1.38;letter-spacing:-.008em;max-width:30ch;margin:0 0 .8em}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+@media (max-width:1099px){
+  .rosette-wrap{width:130vw;right:-62vw;top:34%}
 }
 
-/* ---------- Stack ---------- */
-.stack { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
-.chip { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.85rem 1rem; display: grid; gap: 0.15rem; min-width: 0; }
-.chip b { color: var(--ink); font-size: 1rem; }
-.chip span { color: var(--muted); font-size: 0.85rem; }
-.chip--teal { border-color: rgba(17,93,80,.35); }
-.chip--red { border-color: rgba(159,29,53,.35); }
-.repo { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
-.repo p { color: var(--muted); max-width: 60ch; }
+/* 02 placeholders */
+.ph-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.ph ol{margin:.2em 0 0;padding-left:1.4em;font-style:italic}
+.ph ol li{margin:.15em 0}
+@media (max-width:760px){.ph-grid{grid-template-columns:1fr}}
 
-/* ---------- Footer ---------- */
-.footer { background: var(--ink); color: #fff; padding-block: clamp(3rem, 6vw, 5rem) calc(clamp(2rem, 4vw, 3rem) + env(safe-area-inset-bottom, 0px)); }
-.footer__grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2rem; align-items: end; }
-.footer h2 { color: #fff; font-size: clamp(1.8rem, 3.5vw, 2.8rem); max-width: 18ch; }
-.footer dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.45rem 1.25rem; margin: 1.5rem 0 0; font-size: 0.95rem; }
-.footer dt { color: #E9C9D0; }
-.footer dd { margin: 0; }
-.footer .ph-inline { color: #fff; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.5); }
-.footer .btn--primary { background: #fff; color: var(--accent); }
-.footer .btn--primary:hover { background: var(--red-wash); }
-.footer :focus-visible { outline-color: #fff; }
-.footer__end { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
-.footer__small { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.2); font-size: 0.85rem; color: #E9C9D0; }
-
-/* ---------- Motion (all of it sits behind prefers-reduced-motion) ---------- */
-:root { --ease-out: cubic-bezier(.2, .7, .2, 1); }
-.ticks span { transition: background-color .35s var(--ease-out); }
-.node .node__step, .node .node__label { transition: background-color .3s, color .3s; }
-@media (prefers-reduced-motion: no-preference) {
-  /* Glossary: smooth open and close where the browser supports it */
-  .gloss { interpolate-size: allow-keywords; }
-  .gloss details::details-content { height: 0; overflow: clip; transition: height .32s var(--ease-out), content-visibility .32s allow-discrete; }
-  .gloss details[open]::details-content { height: auto; }
-  .gloss details[open] .def { animation: fade-up .35s var(--ease-out) both; }
-  .gloss .chev { transition: transform .3s var(--ease-out); }
-
-  /* Diagram */
-  .node.is-current { animation: node-pop .45s var(--ease-out); }
-  .node:not(.node--end):hover { transform: translateY(-2px); }
-  #panel-body.swap { animation: panel-in .28s var(--ease-out); }
-  .panel { transition: transform .32s var(--ease-out), visibility 0s linear .32s; }
-
-  /* Hero on load */
-  .hero h1, .hero__desc, .hero__meta, .hero__team, .hero__ctas, .ticket { animation: fade-up .7s var(--ease-out) both; }
-  .hero__desc { animation-delay: .08s; } .hero__meta, .hero__team { animation-delay: .14s; }
-  .hero__ctas { animation-delay: .2s; } .ticket { animation-delay: .28s; }
-
-  /* Reveal on scroll (only once JS has marked the page) */
-  html.rv-on .rv { opacity: 0; transform: translateY(16px); transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
-  html.rv-on .rv.in { opacity: 1; transform: none; }
-  html.rv-on .results .bar i { transition: width .9s var(--ease-out) .25s; }
-  html.rv-on .results:not(.in) .bar i { width: 0 !important; }
-}
-@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@keyframes panel-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
-@keyframes node-pop { 0% { transform: scale(1); } 40% { transform: scale(1.045); } 100% { transform: scale(1); } }
-
-/* ---------- Slides: one screen per major section, with scroll snapping ---------- */
-.slide { scroll-snap-align: start; }
-.slide--end { scroll-snap-align: end; }
-@media (min-width: 1001px) {
-  html { font-size: clamp(15px, min(0.6vw + 12px, 2.05vh), 22px); scroll-snap-type: y mandatory; scroll-padding-top: var(--nav-h); }
-  .section { padding-block: 0; }
-  .slide {
-    min-height: calc(100vh - var(--nav-h));
-    display: flex; flex-direction: column; justify-content: center;
-    padding-block: clamp(1.25rem, 4vh, 3rem);
-  }
-  .slide > * { width: 100%; }
-  .hero.slide { padding-block: clamp(1.25rem, 4vh, 3rem); }
-  .slide--sub { border-top: 1px solid var(--line); }
-  .slide--sub > .sub-h:first-child { margin-top: 0; }
-  .section__head { margin-bottom: clamp(1.25rem, 3.5vh, 2.5rem); }
-  .sub-h { margin-top: clamp(1.5rem, 4.5vh, 3rem); }
-  .footer.slide { min-height: 0; }
-
-  /* Reading guide: wider cards so the three pages fit one screen */
-  #guide .slide:first-child .section__head h2 { max-width: 40ch; }
-  #background .lede { max-width: 90ch; }
-  #background .section__head { margin-bottom: clamp(0.75rem, 2.4vh, 2.5rem); }
-  .bg-card ol, .bg-card ul, .who { font-size: 0.88rem; }
-  #guide .page-card { padding: clamp(0.8rem, 1.8vh, 1.3rem) clamp(0.9rem, 2vh, 1.4rem); gap: clamp(0.4rem, 1.1vh, 0.8rem); }
-  #guide .slide:first-child .lede, #background .lede { font-size: 1.05rem; }
-  .bg-card--wide p { font-size: 0.94rem; }
-  #guide .sketch svg { max-height: 8vh; }
-  #guide .slide:first-child .section__head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 3rem; align-items: end; }
-  #guide .slide:first-child .section__head > .eyebrow, #guide .slide:first-child .section__head > h2 { grid-column: 1 / -1; }
-  #guide .slide:first-child .section__head .note { margin-top: 0; }
-  #guide .page-card h3 { font-size: 1.2rem; }
-  #guide .read dd { font-size: 0.88rem; line-height: 1.42; }
-  #guide .sketch { position: relative; padding-bottom: 0.6rem; }
-  #guide .sketch figcaption { position: absolute; right: 0.6rem; bottom: 0.35rem; margin: 0; }
-  #guide .read dt { font-size: 0.7rem; }
-  .section h2 { font-size: clamp(1.8rem, min(3.4vw, 4.6vh), 3rem); }
-  #guide .read { gap: clamp(0.5rem, 1.2vh, 0.9rem); }
-  #guide .note { padding-block: 0.7rem; font-size: 0.88rem; }
-
-  /* System design: second snap point shows the controls and the whole board */
-  .snap-anchor { scroll-snap-align: start; height: 0; }
-  .sys__head { margin-bottom: clamp(0.75rem, 2vh, 1.5rem); }
-  #system .lede { margin-top: 0.6rem; }
-  .controls { padding-block: clamp(0.4rem, 1vh, 0.7rem); margin-bottom: clamp(0.5rem, 1.2vh, 1rem); }
-  .board { padding: clamp(0.8rem, 2.2vh, 1.6rem) 2.6rem clamp(0.8rem, 2.4vh, 1.8rem) 1.6rem; --rgap: clamp(14px, 3vh, 40px); }
-  .lane + .lane { margin-top: clamp(34px, 6.4vh, 72px); }
-  .lane__head { margin-bottom: clamp(0.4rem, 1.2vh, 1rem); }
-  .node { min-height: 0; padding: 0.55rem 0.7rem 0.65rem; gap: 0.2rem; }
-  .panel { top: calc(var(--nav-h) + 80px); max-height: calc(100vh - var(--nav-h) - 96px); }
-}
-@media (min-width: 1001px) and (max-width: 1599px) {
-  .sys { grid-template-columns: minmax(0, 1fr) 270px; gap: 1rem; }
-}
-@media (min-width: 1001px) and (max-height: 800px) {
-  #background .eyebrow { display: none; }
-  .board { --rgap: 12px; padding-right: 2.2rem; }
-  .lane + .lane { margin-top: 30px; }
-  .node { padding: 0.45rem 0.6rem 0.5rem; }
-  .node__label { font-size: 14.5px; }
-  .node__sub { font-size: 13.5px; }
-  .node__step { font-size: 12px; }
-}
-@media (max-width: 1000px) {
-  .slide--sub { padding-top: clamp(3rem, 6vw, 4.5rem); }
-  .slide--sub:last-child { padding-bottom: clamp(3.5rem, 7vw, 6.5rem); }
-  .section > .slide:first-child { padding-top: clamp(3.5rem, 7vw, 6.5rem); }
-  .section > .slide:only-child, .section > .slide:first-child:not(:last-child) { padding-bottom: 0; }
-  .section > .slide:only-child { padding-bottom: clamp(3.5rem, 7vw, 6.5rem); }
-  .section { padding-block: 0; }
+/* 03 dashboard columns */
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cols3>article{padding:0 clamp(16px,1.6vw,30px);border-left:1px solid var(--rule)}
+.cols3>article:first-child{padding-left:0;border-left:0}
+.cols3>article:last-child{padding-right:0}
+.pg-tag{margin:0 0 6px;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;color:var(--accent);text-transform:uppercase}
+.cols3 h3{margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--ink)}
+.read dl{margin:0}
+.read dt{font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.read dd{margin:0 0 18px;font-size:.93em;line-height:1.5}
+@media (max-width:1099px){
+  .cols3{grid-template-columns:1fr;row-gap:36px}
+  .cols3>article{padding:0;border-left:0}
 }
 
-@media (min-width: 1001px) and (max-height: 740px) {
-  .board { --rgap: 10px; padding-top: 0.6rem; padding-bottom: 0.6rem; }
-  .lane + .lane { margin-top: 26px; }
-  .lane__head { margin-bottom: 0.3rem; }
-  .node { padding: 0.35rem 0.55rem 0.4rem; }
-  .node__sub { font-size: 13px; }
-}
+/* 04 glossary: grouped by dashboard page */
+.gloss-group{margin:0 0 clamp(28px,4vh,48px)}
+.gloss-group:last-child{margin-bottom:0}
+.gloss-group h3{margin:0 0 6px;padding-bottom:10px;border-bottom:1px solid var(--ink);font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.gloss{columns:2;column-gap:calc(var(--gap) * 2.2);column-rule:1px solid var(--rule);margin:0}
+.gloss>div{break-inside:avoid;padding:14px 0 16px;border-top:1px solid var(--rule)}
+.gloss>div:first-child{border-top:0}
+.gloss dt{font-family:var(--f-display);font-weight:600;font-size:1.18em;line-height:1.2;margin-bottom:4px}
+.gloss dd{margin:0;font-size:.93em}
+.gloss .judge{display:block;margin-top:4px;color:var(--muted)}
+.gloss .judge::before{content:"Judge it · ";font:700 0.6875rem var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--teal-deep)}
+.gloss .stamps{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.gloss .stamps span.row{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.gloss .stamps .stamp{flex:none}
+@media (max-width:860px){.gloss{columns:1}}
 
-/* ---------- Responsive ---------- */
-@media (max-width: 1000px) {
-  .bg-grid { grid-template-columns: minmax(0, 1fr); }
-  .hero__grid, .results, .footer__grid, .sys__head { grid-template-columns: minmax(0, 1fr); }
-  .pages { grid-template-columns: minmax(0, 1fr); }
-  .stack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 700px) {
-  .bg-grid, .gloss, .groups { grid-template-columns: minmax(0, 1fr); }
-  .footer .members { grid-template-columns: minmax(0, 1fr); }
-  .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ticket__facts { grid-template-columns: 1fr 1fr; }
-  .hero__meta { flex-direction: column; }
-  .hero__meta .sep { display: none; }
-}
+/* 05 sources */
+.sources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+.sources>div{padding:20px clamp(14px,1.4vw,26px) 22px;border-left:1px solid var(--rule)}
+.sources>div:first-child{border-left:0;padding-left:0}
+.sources h3{font-size:clamp(1.3125rem,.9rem + .55vw,1.6875rem);margin-bottom:10px}
+.sources .prov{margin:0 0 14px}
+.sources .meta{margin:0;font-size:.82em;line-height:1.5;color:var(--muted)}
+.sources .stamp{margin-top:14px;font-size:0.6875rem}
+.src-note{margin-top:22px}
+@media (max-width:1099px){.sources{grid-template-columns:repeat(2,minmax(0,1fr))}.sources>div:nth-child(3){border-left:0;padding-left:0}.sources>div:nth-child(n+3){border-top:1px solid var(--rule)}}
+@media (max-width:560px){.sources{grid-template-columns:1fr}.sources>div{border-left:0;padding-left:0}.sources>div+div{border-top:1px solid var(--rule)}}
 </style>
 </head>
 <body>
+<a class="skip" href="#content">Skip to content</a>
 
-<a href="#main" class="sr-only skip">Skip to content</a>
-
-<header class="nav">
-  <div class="wrap wrap--wide nav__inner">
-    <a class="brand" href="#top" aria-label="USD/PHP Weekly Forecaster, back to top">
-      <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="brand__text">USD/PHP Forecaster</span>
-    </a>
-    <nav aria-label="Sections" style="flex:1;min-width:0;display:flex">
-      <ul class="nav__links">
-        <li><a href="#background">Background</a></li>
-        <li><a href="#guide">Reading guide</a></li>
-        <li><a href="#system">System design</a></li>
-        <li><a href="#stack">Tech stack</a></li>
-      </ul>
-    </nav>
-    <a class="btn btn--primary btn--sm" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener noreferrer" aria-label="Open live dashboard (opens in a new tab)">
-      <span class="long">Open live dashboard ↗</span><span class="short">Dashboard ↗</span>
-    </a>
+<!-- Masthead: scrolls away -->
+<header class="masthead-block">
+  <div class="masthead">
+    <div class="wrap">
+      <p class="mast-name"><b>The Peso Ledger</b> · <span>USD/PHP Weekly Forecaster</span></p>
+      <p class="mast-issue">Vol. 1 · Defense edition · <span data-site="defenseDate">[defense date]</span></p>
+    </div>
   </div>
+  <div class="double-rule" aria-hidden="true"></div>
 </header>
 
-<main id="main">
-
-<!-- ================= HERO ================= -->
-<section class="hero slide" id="top" aria-labelledby="hero-title">
-  <div class="wrap hero__grid">
-    <div>
-      <p class="eyebrow">CpEE 403 Data Mining · Final project</p>
-      <h1 id="hero-title"><span class="pair">USD<span class="slash">/</span>PHP</span><br>Weekly Forecaster</h1>
-      <p class="hero__desc">Weekly USD/PHP forecasts from LSTM models, refreshed automatically every Monday.</p>
-      <p class="hero__meta">
-        <span>COGNATE Group 2 · CPE-4103</span>
-        <span class="sep" aria-hidden="true">|</span>
-        <span>CpEE 403 Data Mining</span>
-        <span class="sep" aria-hidden="true">|</span>
-        <span>Batangas State University</span>
-      </p>
-      <p class="hero__team"><span class="sr-only">Members: </span>Annessa Acar · Neil T. Catilo · John M. Delen · Kelly D-Angelo B. Gonzales · Djohn Jared F. Larios · Joshua Gabriel M. De Castro · Christian Gabriel D. Hernandez · Brent Dale A. Marasigan · Aljay Neeson E. Rabano · Brandon Ace B. Villapando</p>
-      <div class="hero__ctas">
-        <a class="btn btn--primary" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener noreferrer" aria-label="Open live dashboard (opens in a new tab)">Open live dashboard ↗</a>
-        <a class="btn btn--ghost" href="#system">See how it works ↓</a>
-      </div>
-    </div>
-
-    <aside class="ticket" aria-label="Forecast run summary">
-      <p class="ticket__label"><span class="pulse" aria-hidden="true"></span>Next scheduled run</p>
-      <p class="ticket__when" id="next-run">Every Monday, 06:17 PHT</p>
-      <p class="ticket__in" id="next-run-in">GitHub Actions cron <code>17 22 * * 0</code> (UTC)</p>
-      <dl class="ticket__facts">
-        <div><dt>Selected model</dt><dd class="teal"><span class="big">Model 2</span><br>USD/PHP + MA7</dd></div>
-        <div><dt>Test MAE</dt><dd class="teal"><span class="big">0.4149</span><br>PHP per week</dd><dd class="vs">Naive: 0.3996</dd></div>
-        <div><dt>Lookback window</dt><dd><span class="big">12</span> weeks</dd></div>
-        <div><dt>Test period</dt><dd class="red"><span class="big">77</span> weeks</dd></div>
-      </dl>
-    </aside>
-  </div>
-</section>
-
-<!-- ================= BACKGROUND ================= -->
-<section class="section" id="background" aria-labelledby="bg-title">
-  <div class="wrap wrap--wide slide">
-    <div class="section__head">
-      <p class="eyebrow">Project background</p>
-      <h2 id="bg-title">Why forecast the peso every week</h2>
-      <p class="lede">The USD/PHP rate moves the cost of imports and foreign-currency transactions in the Philippines. This study tests whether LSTM models, given past rates and a few economic indicators, can forecast next week better than a simple naive rule.</p>
-    </div>
-    <div class="bg-grid">
-      <article class="bg-card bg-card--wide">
-        <h3>Problem statement</h3>
-        <p>Currency movements may not follow consistent historical patterns, so whether an LSTM gives useful next-week USD/PHP forecasts has to be tested against a naive baseline. A second question is whether adding the 7-week moving average, Philippine and U.S. inflation, or WTI crude oil prices measurably improves on rates alone, once inputs with different release schedules are aligned so no future information leaks in.</p>
-      </article>
-      <article class="bg-card">
-        <h3>Objectives</h3>
-        <ol>
-          <li>Collect, clean and time-align USD/PHP and the selected indicators without information leakage.</li>
-          <li>Build a naive baseline and six LSTM configurations with different input combinations.</li>
-          <li>Evaluate every model with MAE, RMSE and MAPE on one common chronological test period.</li>
-          <li>Identify the best configuration and whether the added features improve accuracy.</li>
-        </ol>
-      </article>
-      <article class="bg-card">
-        <h3>Scope and limitations</h3>
-        <ul>
-          <li>USD/PHP only, forecast one week ahead.</li>
-          <li>Data from October 2016 to August 2026, subject to availability.</li>
-          <li>One naive baseline and six LSTMs, 12-week lookback.</li>
-          <li>Chronological 70:15:15 split; scalers fit on training data only.</li>
-          <li>Weekly runs reuse the trained model. No automatic retraining, and no factors outside the selected inputs.</li>
-        </ul>
-      </article>
-      <article class="bg-card">
-        <h3>Significance</h3>
-        <dl class="who">
-          <div><dt>Analysts and researchers</dt><dd>Which indicators help LSTM forecasts of USD/PHP.</dd></div>
-          <div><dt>Businesses and individuals</dt><dd>A supplementary reference for short-term moves, not a guaranteed prediction.</dd></div>
-          <div><dt>Students and developers</dt><dd>A worked pipeline from data collection to a Looker Studio dashboard.</dd></div>
-          <div><dt>Future researchers</dt><dd>A base for testing other algorithms, indicators and lookback windows.</dd></div>
-        </dl>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ================= READING GUIDE ================= -->
-<section class="section" id="guide" aria-labelledby="guide-title">
-  <div class="wrap wrap--wide slide">
-    <div class="section__head">
-      <p class="eyebrow">How to read the dashboard</p>
-      <h2 id="guide-title">Three pages, one question: did we beat the naive forecast?</h2>
-      <p class="lede">Red lines and bars are actual USD/PHP. Teal is what the models forecast. Model 0 is the yardstick: it simply says next week equals this week.</p>
-      <div class="note">
-        <span class="note__tag">Live</span>
-        <p>A live forecast is made in advance, at least 2 days before the target week ends. Because the answer is not known yet, it is a true out-of-sample test. Page C is the backtest; Pages A and B grow every Monday.</p>
-      </div>
-    </div>
-
-    <div class="pages">
-      <article class="page-card" aria-labelledby="pa-title">
-        <div class="page-card__top"><span class="page-card__letter">Page A</span></div>
-        <h3 id="pa-title">Forecast</h3>
-        <figure class="sketch" style="margin:0">
-          <svg viewBox="0 0 240 90" aria-hidden="true" focusable="false">
-            <line x1="8" y1="80" x2="232" y2="80" stroke="#CDB8BD" stroke-width="1"/>
-            <polyline points="8,58 28,52 48,56 68,44 88,48 108,38 128,42 148,34 168,40 188,30" fill="none" stroke="#9F1D35" stroke-width="2.5" stroke-linejoin="round"/>
-            <polyline points="28,56 48,50 68,52 88,44 108,46 128,38 148,40 168,34 188,36 208,28" fill="none" stroke="#115D50" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
-            <line x1="198" y1="10" x2="198" y2="80" stroke="#CDB8BD" stroke-dasharray="2 3"/>
-            <circle cx="208" cy="28" r="8" fill="#30D9BA" opacity=".45"/>
-            <circle cx="208" cy="28" r="4" fill="#115D50"/>
-          </svg>
-          <figcaption>Layout sketch, not real data</figcaption>
-        </figure>
-        <dl class="read">
-          <div><dt>What you see</dt><dd>The latest week's forecast from the selected model (Model 2), actual weekly USD/PHP against the forecasts, and the forecast trend.</dd></div>
-          <div><dt>How to read it</dt><dd>Red is the actual weekly average rate. Teal is the forecast. The vertical gap on any week is that week's error, in pesos.</dd></div>
-          <div><dt>What it means</dt><dd>A "live" forecast was made at least 2 days before its target week ended, so it is a genuine out-of-sample prediction.</dd></div>
-        </dl>
-      </article>
-
-      <article class="page-card" aria-labelledby="pb-title">
-        <div class="page-card__top"><span class="page-card__letter">Page B</span></div>
-        <h3 id="pb-title">Metrics</h3>
-        <figure class="sketch" style="margin:0">
-          <svg viewBox="0 0 240 90" aria-hidden="true" focusable="false">
-            <line x1="60" y1="8" x2="60" y2="82" stroke="#9F1D35" stroke-width="1.5"/>
-            <rect x="60" y="12" width="18" height="9" fill="#115D50"/>
-            <rect x="60" y="25" width="34" height="9" fill="#1D9F87"/>
-            <rect x="60" y="38" width="28" height="9" fill="#1D9F87"/>
-            <rect x="60" y="51" width="56" height="9" fill="#1D9F87"/>
-            <rect x="60" y="64" width="86" height="9" fill="#1D9F87"/>
-            <text x="54" y="20" text-anchor="end" font-size="9" fill="#6B4C53" font-family="Roboto, sans-serif">M2</text>
-            <text x="54" y="46" text-anchor="end" font-size="9" fill="#6B4C53" font-family="Roboto, sans-serif">M3</text>
-            <text x="54" y="72" text-anchor="end" font-size="9" fill="#6B4C53" font-family="Roboto, sans-serif">M5</text>
-            <g fill="#9F1D35" opacity=".8">
-              <circle cx="172" cy="66" r="2.5"/><circle cx="180" cy="58" r="2.5"/><circle cx="186" cy="62" r="2.5"/><circle cx="194" cy="48" r="2.5"/><circle cx="200" cy="52" r="2.5"/><circle cx="208" cy="40" r="2.5"/><circle cx="214" cy="34" r="2.5"/><circle cx="222" cy="28" r="2.5"/><circle cx="226" cy="20" r="2.5"/>
-            </g>
-            <line x1="166" y1="80" x2="232" y2="80" stroke="#CDB8BD"/>
-            <line x1="166" y1="12" x2="166" y2="80" stroke="#CDB8BD"/>
-          </svg>
-          <figcaption>Layout sketch, not real data</figcaption>
-        </figure>
-        <dl class="read">
-          <div><dt>What you see</dt><dd>A scoreboard of every model against Model 0, distance-from-Model-0 bars, the "beat Model 0" share, and a scatter of USD/PHP against one input variable you pick.</dd></div>
-          <div><dt>How to read it</dt><dd>A negative distance means lower error than Model 0, which is better. A beat share above 50% means the model won more weeks than it lost. Change the scatter with the variable picker.</dd></div>
-          <div><dt>What it means</dt><dd>It shows whether any model adds value over the naive rule. Live metrics stay empty until at least 8 weeks of advance forecasts have actual values.</dd></div>
-        </dl>
-      </article>
-
-      <article class="page-card" aria-labelledby="pc-title">
-        <div class="page-card__top"><span class="page-card__letter">Page C</span></div>
-        <h3 id="pc-title">Static test results</h3>
-        <figure class="sketch" style="margin:0">
-          <svg viewBox="0 0 240 90" aria-hidden="true" focusable="false">
-            <rect x="8" y="34" width="153" height="22" fill="#115D50"/>
-            <rect x="161" y="34" width="33" height="22" fill="#1D9F87"/>
-            <rect x="194" y="34" width="38" height="22" fill="#9F1D35"/>
-            <text x="84" y="27" text-anchor="middle" font-size="10" fill="#6B4C53" font-family="DM Sans, sans-serif">train</text>
-            <text x="177" y="27" text-anchor="middle" font-size="10" fill="#6B4C53" font-family="DM Sans, sans-serif">val</text>
-            <text x="213" y="27" text-anchor="middle" font-size="10" fill="#9F1D35" font-weight="700" font-family="DM Sans, sans-serif">test</text>
-            <text x="8" y="72" font-size="9" fill="#6B4C53" font-family="Roboto, sans-serif">2017</text>
-            <text x="232" y="72" text-anchor="end" font-size="9" fill="#6B4C53" font-family="Roboto, sans-serif">2026</text>
-          </svg>
-          <figcaption>Split to scale: 346 / 75 / 77 weeks</figcaption>
-        </figure>
-        <dl class="read">
-          <div><dt>What you see</dt><dd>A backtest on the held-out test period, 2025-03-09 to 2026-08-23 (77 weeks).</dd></div>
-          <div><dt>How to read it</dt><dd>These weeks were never used for training or tuning. Compare MAE, RMSE, MAPE and directional accuracy across models.</dd></div>
-          <div><dt>What it means</dt><dd>This is the fairest single comparison of the models, and the basis for selecting Model 2.</dd></div>
-        </dl>
-      </article>
-    </div>
-
-  </div>
-
-  <div class="wrap slide slide--sub">
-    <h3 class="sub-h" id="glossary">Glossary<small>Plain-language definitions and how to judge each number. Select a term to expand it.</small></h3>
-    <div class="gloss">
-      <div>
-        <details name="gloss">
-          <summary><span class="term">MAE</span><span class="judge">Lower is better</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>Mean absolute error: the average peso error per week.</p><p>An MAE of 0.41 means the forecast was off by about 41 centavos on a typical week.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">RMSE</span><span class="judge">Lower is better</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>Root mean squared error. Like MAE, but big misses count extra.</p><p>RMSE well above MAE means a few weeks had large misses.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">MAPE</span><span class="judge">Lower is better</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>Mean absolute percentage error: the error as a % of the exchange rate.</p><p>Useful for comparing periods when the rate level changes.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">vs naive</span><span class="judge">Negative is better</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>The model's MAE minus Model 0's MAE.</p><p>Negative means the model beat the naive forecast on average.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">Beat-naive share</span><span class="judge">Above 50% is better</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>The % of weeks a model was closer to the actual rate than Model 0.</p><p>Above 50% means it won more weeks than it lost.</p></div>
-        </details>
-      </div>
-      <div>
-        <details name="gloss">
-          <summary><span class="term">Directional accuracy</span><span class="judge">Above 50% is better</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>The % of weeks the model got the up or down direction right.</p><p>50% is a coin flip.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">Diebold-Mariano test</span><span class="judge">p &lt; 0.05 = real difference</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>Tests whether two models' errors differ significantly.</p><p>p &lt; 0.05 means a real difference. A larger p means the gap could be chance.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">MA7</span><span class="judge">7 weeks, not 7 days</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>The 7-week moving average of weekly rates.</p><p>It smooths the series so the model sees the recent trend.</p></div>
-        </details>
-        <details name="gloss">
-          <summary><span class="term">Carried-forward inflation</span><span class="judge">Max 2 months</span><span class="chev" aria-hidden="true"></span></summary>
-          <div class="def"><p>Inflation is published monthly and late, so the latest published month is reused.</p><p>It is reused for up to 2 months. After that, the weekly run stops instead of using stale data.</p></div>
-        </details>
-      </div>
-    </div>
-
-    <h3 class="sub-h">Model groups</h3>
-    <div class="groups">
-      <div class="group group--ref">
-        <h4>Reference</h4>
-        <p class="models">Model 0</p>
-        <p>Naive: next week = this week. Every other model is judged against it.</p>
-      </div>
-      <div class="group group--cmp">
-        <h4>Comparable</h4>
-        <p class="models">Models 1–3</p>
-        <p>LSTMs built to be compared fairly with each other and with Model 0.</p>
-      </div>
-      <div class="group group--exp">
-        <h4>Experimental</h4>
-        <p class="models">Models 4–6</p>
-        <p>LSTMs that test extra or alternative inputs, such as WTI crude oil.</p>
-      </div>
-    </div>
-
-  </div>
-
-  <div class="wrap wrap--results slide slide--sub">
-    <h3 class="sub-h" id="results-title">Key results</h3>
-    <div class="results" aria-labelledby="results-title">
-      <div style="min-width:0">
-        <h4>Test MAE by model</h4>
-        <p class="cap">Held-out test period, 77 weeks. MAE in PHP; lower is better. Bars start at 0. "All five" is USD/PHP, MA7, PH and US inflation, and WTI.</p>
-        <div class="table-scroll">
-          <table class="mae">
-            <thead>
-              <tr><th scope="col">Model</th><th scope="col">Inputs</th><th scope="col" class="r">MAE</th><th scope="col" class="r">vs Model 0</th><th scope="col"><span class="sr-only">Bar</span></th></tr>
-            </thead>
-            <tbody>
-              <tr class="ref"><td class="model">Model 0</td><td>Naive</td><td class="r">0.3996</td><td class="r">—</td><td><div class="bar"><i style="width:66.6%"></i></div></td></tr>
-              <tr><td class="model">Model 1</td><td>USD/PHP only</td><td class="r">0.4325</td><td class="r">+0.0329</td><td><div class="bar"><i style="width:72.1%"></i></div></td></tr>
-              <tr class="sel"><td class="model">Model 2<span class="tag-sel">Selected</span></td><td>USD/PHP + MA7</td><td class="r">0.4149</td><td class="r">+0.0153</td><td><div class="bar"><i style="width:69.2%"></i></div></td></tr>
-              <tr><td class="model">Model 3</td><td>USD/PHP + PH inflation</td><td class="r">0.4273</td><td class="r">+0.0277</td><td><div class="bar"><i style="width:71.2%"></i></div></td></tr>
-              <tr><td class="model">Model 4</td><td>USD/PHP + US inflation</td><td class="r">0.4574</td><td class="r">+0.0578</td><td><div class="bar"><i style="width:76.2%"></i></div></td></tr>
-              <tr><td class="model">Model 5</td><td>USD/PHP + WTI</td><td class="r">0.5102</td><td class="r">+0.1106</td><td><div class="bar"><i style="width:85.0%"></i></div></td></tr>
-              <tr><td class="model">Model 6</td><td>All five inputs</td><td class="r">0.5044</td><td class="r">+0.1048</td><td><div class="bar"><i style="width:84.1%"></i></div></td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div style="min-width:0">
-        <h4>Takeaways</h4>
-        <ul class="takeaways" style="margin-top:0.9rem">
-          <li class="lead">Weekly USD/PHP behaves close to a random walk, so the naive baseline is hard to beat.</li>
-          <li><strong>Model 2 was selected.</strong> Lowest error among the LSTMs, 55.8% directional accuracy, and it beat Model 0 in 50.6% of test weeks.</li>
-          <li>Its difference from Model 0 is <strong>not statistically significant</strong> (DM p = 0.406).</li>
-          <li><strong>Model 5</strong> had the best validation MAE but was the worst on unseen weeks (DM p = 0.0019).</li>
-          <li><strong>SHAP:</strong> USD/PHP drives 59–100% of each model's prediction. Last week's rate alone drives 52–76%.</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= SYSTEM DESIGN ================= -->
-<section class="section" id="system" aria-labelledby="sys-title">
-  <div class="wrap wrap--wide slide">
-    <div class="sys__head">
-      <div>
-        <p class="eyebrow eyebrow--teal">System design and implementation</p>
-        <h2 id="sys-title">Trained once. Forecasting every Monday.</h2>
-        <p class="lede">Lane A builds and tests the models once in Colab. Lane B reuses them every week, checks the data, and publishes to the dashboard. Select any step for details.</p>
-      </div>
-      <ul class="legend" aria-label="Legend">
-        <li><span class="sw sw--data"></span>USD/PHP data in</li>
-        <li><span class="sw sw--proc"></span>Pipeline step</li>
-        <li><span class="sw sw--pkt"></span>Data packet</li>
-        <li><span class="sw sw--dash"></span>Trained once, reused weekly</li>
+<!-- Sticky: navigation + ticker -->
+<nav class="nav" id="siteHead" aria-label="Site">
+    <div class="wrap">
+      <ul class="nav-links">
+        <li><a href="index.html" aria-current="page"><span class="sym">01</span> Project &amp; guide</a></li>
+        <li><a href="system.html"><span class="sym">02</span> System &amp; results</a></li>
       </ul>
-    </div>
-
-    <div class="snap-anchor" id="diagram-anchor" aria-hidden="true"></div>
-    <div class="controls" role="group" aria-label="Diagram walkthrough controls">
-      <div class="ctl-group">
-        <button type="button" class="ctl ctl--play" id="btn-play" aria-pressed="false" aria-keyshortcuts="Space">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 2.5v11l9-5.5z"/></svg><span class="lbl" id="play-label">Play</span>
-        </button>
-        <button type="button" class="ctl" id="btn-back" aria-label="Back one stage" aria-keyshortcuts="ArrowLeft PageUp">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h2v11H3zM14 2.5v11L6 8z"/></svg><span class="lbl">Back</span>
-        </button>
-        <button type="button" class="ctl" id="btn-step" aria-label="Step to next stage" aria-keyshortcuts="ArrowRight PageDown">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5v11L10 8zM11 2.5h2v11h-2z"/></svg><span class="lbl">Step</span>
-        </button>
-        <button type="button" class="ctl" id="btn-reset" aria-label="Reset to overview" aria-keyshortcuts="Home">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 1-5.2 3.7l1.9.7A3.5 3.5 0 1 0 8 4.5V7L4.5 3.5 8 0z"/></svg><span class="lbl">Reset</span>
-        </button>
+      <div class="nav-actions">
+        <a class="btn btn-accent btn-sm" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener"><span class="long">Open live dashboard</span><span class="short">Dashboard</span> <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="repo" href="#" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
       </div>
-      <div class="stage">
-        <p class="stage__text" id="stage-text" aria-live="polite"><b>Overview</b> · Press Play, or Step to go one stage at a time.<span class="keys"> Clicker and ← → keys work too.</span></p>
-        <div class="ticks" id="ticks" aria-hidden="true"></div>
-      </div>
-      <p class="rm-note" id="rm-note" hidden>Reduced motion is on, so packets do not move. Steps are numbered; use Step to advance.</p>
     </div>
+</nav>
+<div class="ticker" id="ticker" role="region" aria-label="About the system">
+    <div class="ticker-label">The system<span class="lg">&nbsp;· at a glance</span></div>
+    <div class="ticker-view"><div class="ticker-track" id="tickerTrack"></div></div>
+    <button class="ticker-btn" id="tickerBtn" type="button">Pause</button>
+</div>
 
-    <div class="sys">
-      <div class="board-scroll">
-        <div class="board" id="board" role="group" aria-label="Architecture diagram: Lane A, offline training pipeline with 9 steps, feeds saved models into Lane B, automated weekly inference pipeline with 11 steps ending at the live dashboard.">
-          <svg class="wires" id="wires" role="img" aria-label="Arrows connecting each step to the next. A dashed arrow labeled trained once, reused weekly links Saved model artifacts (A9) to Load saved models (B5).">
-            <defs>
-              <marker id="arrow-done" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#115D50"/></marker>
-              <marker id="arrow-todo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A3888F"/></marker>
-              <filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3.2"/></filter>
-            </defs>
-            <g id="wire-g"></g>
-            <g id="label-g"></g>
-            <g id="packet-g"></g>
-          </svg>
+<main id="content" class="wrap">
+  <div class="guides" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 
-          <div class="lane" id="lane-a">
-            <div class="lane__head">
-              <span class="lane__name">Lane <span class="n">A</span> · Offline training pipeline</span>
-              <span class="lane__where">Done once in Colab notebooks</span>
-            </div>
-            <div class="lane__grid" id="grid-a"></div>
-          </div>
-          <div class="lane" id="lane-b">
-            <div class="lane__head">
-              <span class="lane__name">Lane <span class="n">B</span> · Automated weekly inference</span>
-              <span class="lane__where">Production, on GitHub Actions</span>
-            </div>
-            <div class="lane__grid" id="grid-b"></div>
+  <!-- 01 FRONT PAGE -->
+  <section class="sec hero" id="front" data-sec data-no="01" data-title="Front page" aria-labelledby="h-front">
+    <div class="rosette-wrap" aria-hidden="true">
+      <svg id="rosette" viewBox="0 0 1000 1000" role="img" aria-label="Decorative engraved guilloché rosette"></svg>
+    </div>
+    <div class="grid hero-grid">
+      <p class="sec-no" aria-hidden="true">01</p>
+      <div class="hero-main">
+        <h1 id="h-front">Forecasting the peso, one week at a time</h1>
+        <p class="dek">Weekly USD/PHP forecasts from LSTM models, refreshed every Monday and Thursday</p>
+
+        <div class="invite" role="group" aria-labelledby="h-invite">
+          <h2 id="h-invite">The live numbers live here</h2>
+          <p>Forecasts, accuracy and test results update on the dashboard after every run.</p>
+          <div class="actions">
+            <a class="btn btn-accent" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+            <a class="btn" href="system.html">See the system <span aria-hidden="true">→</span></a>
           </div>
         </div>
+
+        <p class="byline"><b data-site="team">COGNATE Group 2</b> – <span data-site="members">[member names]</span> · <span data-site="course">CpEE 403 Cognate Elective 3 (Data Mining)</span> · <span data-site="school">Batangas State University, Alangilan</span></p>
       </div>
+    </div>
+  </section>
 
-      <div class="scrim" id="scrim"></div>
-      <aside class="panel" id="panel" aria-labelledby="panel-title">
-        <button type="button" class="ctl panel__close" id="panel-close" aria-label="Close details">Close</button>
-        <div id="panel-body">
-          <p class="panel__eyebrow">Overview</p>
-          <h3 id="panel-title" tabindex="-1">How it fits together</h3>
-          <p>Lane A cleans the data, trains seven models and picks one. Lane B runs every Monday, checks fresh data, and publishes forecasts to the dashboard.</p>
+  <!-- 02 PROJECT BACKGROUND (placeholder) -->
+  <section class="sec" id="background" data-sec data-no="02" data-title="Project background" aria-labelledby="h-bg">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">02</p>
+      <div class="sec-titles">
+        <h2 id="h-bg">Project background: why forecast the weekly peso rate?</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <div class="full ph-grid">
+        <div class="ph">
+          <h3>Problem statement</h3>
+          <p>[Problem statement – to be added]</p>
         </div>
-      </aside>
+        <div class="ph">
+          <h3>Objectives</h3>
+          <ol>
+            <li>[Objective 1 – to be added]</li>
+            <li>[Objective 2 – to be added]</li>
+            <li>[Objective 3 – to be added]</li>
+            <li>[Objective 4 – to be added]</li>
+            <li>[Objective 5 – to be added]</li>
+          </ol>
+        </div>
+        <div class="ph">
+          <h3>Scope</h3>
+          <p>[Scope and delimitations – to be added]</p>
+        </div>
+        <div class="ph">
+          <h3>Significance</h3>
+          <p>[Significance of the study – to be added]</p>
+        </div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ================= STACK ================= -->
-<section class="section" id="stack" aria-labelledby="stack-title">
-  <div class="wrap slide">
-    <div class="section__head">
-      <p class="eyebrow">Tech stack and repository</p>
-      <h2 id="stack-title">Built with standard, reproducible tools</h2>
+  <!-- 03 HOW TO READ THE DASHBOARD -->
+  <section class="sec" id="read" data-sec data-no="03" data-title="Reading the dashboard" aria-labelledby="h-read">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">03</p>
+      <div class="sec-titles">
+        <h2 id="h-read">Reading the dashboard, one page at a time.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <div class="full cols3 read">
+        <article aria-labelledby="h-pa">
+          <p class="pg-tag">Page A</p>
+          <h3 id="h-pa">PHP per USD Forecast</h3>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Model 2's forecast for next week, what it expects against the last actual close, the typical range for next week, the history of the exchange rate, each model's forecast, and the Model by Model table.</dd>
+            <dt>How to read it</dt>
+            <dd>Start with the big forecast, then the typical range around it. In the table, read the week status first: “Waiting for oil data” means that row has not caught up yet.</dd>
+            <dt>What it means</dt>
+            <dd>The forecast is one best guess; the range shows how far a normal week moves. When the models' bars sit close together, they agree.</dd>
+          </dl>
+          <p class="note"><span class="n">1</span>Models 5 and 6 use oil prices and update on Thursday, after the EIA publishes WTI on Wednesday.</p>
+        </article>
+        <article aria-labelledby="h-pb">
+          <p class="pg-tag">Page B</p>
+          <h3 id="h-pb">Model Accuracy</h3>
+          <dl>
+            <dt>What you see</dt>
+            <dd>How close each model came to Model 0, every metric at a glance, the live record of Model 2, and the exchange rate plotted against one indicator you choose.</dd>
+            <dt>How to read it</dt>
+            <dd>Model 0 is the yardstick. In Distance from Model 0, shorter bars are closer, and the “within 10%” line marks models that are nearly as good. Switch the basis between Backtest and Live.</dd>
+            <dt>What it means</dt>
+            <dd>The live record only becomes a first verdict after 8 scored weeks, and a full read after 26. Until then, judge the models by the backtest.</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="h-pc">
+          <p class="pg-tag">Page C</p>
+          <h3 id="h-pc">How the models were tested</h3>
+          <dl>
+            <dt>What you see</dt>
+            <dd>The training, validation and testing timeline, what the test found, tuning score against test score, the share of weeks each model beat Model 0, and the Diebold-Mariano table.</dd>
+            <dt>How to read it</dt>
+            <dd>A model that scored well in tuning but poorly in testing did not generalize. A beat share above 50% means closer than Model 0 in most weeks. A p-value below 0.05 means a real difference.</dd>
+            <dt>What it means</dt>
+            <dd>This page decides how far to trust each model, and which stamp it carries: Reference, Comparable or Experimental.</dd>
+          </dl>
+        </article>
+      </div>
     </div>
-    <ul class="stack">
-      <li class="chip"><b>Python</b><span>Language</span></li>
-      <li class="chip"><b>pandas</b><span>Cleaning, weekly aggregation</span></li>
-      <li class="chip chip--teal"><b>TensorFlow / Keras</b><span>LSTM models</span></li>
-      <li class="chip chip--teal"><b>scikit-learn</b><span>Scaling, metrics</span></li>
-      <li class="chip chip--teal"><b>SHAP</b><span>Model explanations</span></li>
-      <li class="chip chip--teal"><b>LIME</b><span>Model explanations</span></li>
-      <li class="chip chip--teal"><b>GitHub Actions</b><span>Weekly schedule</span></li>
-      <li class="chip chip--red"><b>Google Sheets API</b><span>Rates in, forecasts out</span></li>
-      <li class="chip chip--red"><b>EIA API</b><span>Weekly WTI crude price</span></li>
-      <li class="chip"><b>Looker Studio</b><span>Live dashboard</span></li>
-    </ul>
-    <div class="repo">
-      <!-- TODO: replace href="#" and the label with the GitHub repository URL -->
-      <a class="btn btn--ghost" href="#" id="repo-link" aria-disabled="true">View GitHub repository <span class="ph-inline" style="margin-left:.3em">[repo URL]</span></a>
-      <p>Reproducible: the README has setup steps, and the repo includes the notebooks, preprocessing scripts and serialized models.</p>
-    </div>
-  </div>
-</section>
+  </section>
 
+  <!-- 04 GLOSSARY: dashboard terms only -->
+  <section class="sec" id="glossary" data-sec data-no="04" data-title="Glossary" aria-labelledby="h-gloss">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">04</p>
+      <div class="sec-titles">
+        <h2 id="h-gloss">Glossary: every term on the dashboard, in plain language.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <div class="full">
+        <section class="gloss-group" aria-labelledby="g-a">
+          <h3 id="g-a">Page A – Forecast</h3>
+          <dl class="gloss">
+            <div><dt>PHP per USD</dt><dd>How many pesos one U.S. dollar buys.<span class="judge">A higher number means a weaker peso.</span></dd></div>
+            <div><dt>Forecast week</dt><dd>The Monday-to-Sunday week being predicted. The forecast is that week's closing rate (its last available rate), not an average.</dd></div>
+            <div><dt>Expects / Change vs last actual</dt><dd>The forecast minus the latest actual weekly close.<span class="judge">Up, Down or Flat (Flat = within ₱0.10).</span></dd></div>
+            <div><dt>Typical Range for Next Week</dt><dd>The last actual close plus the usual size of a weekly move (10th to 90th percentile of the last 52 weekly changes).<span class="judge">About 8 in 10 weeks land inside it.</span></dd></div>
+            <div><dt>Week status</dt><dd>“Current” = the forecast is for the coming week. “Waiting for oil data” = Models 5 and 6 need the weekly oil price, which the EIA publishes on Wednesdays, so they catch up on the Thursday run.</dd></div>
+            <div><dt>Model 0 to Model 6</dt><dd>Model 0 “Same as last week” repeats the latest close. Model 1 uses the exchange rate only; Model 2 adds the 7-week moving average; Model 3 adds Philippine inflation; Model 4 adds U.S. inflation; Model 5 adds the WTI oil price; Model 6 uses all inputs.</dd></div>
+            <div><dt>7-week moving average (MA7)</dt><dd>The average of the last seven weekly closes (seven weeks, not seven days).</dd></div>
+            <div><dt>Reference / Comparable / Experimental</dt><dd>
+              <span class="stamps">
+                <span class="row"><span class="stamp stamp-ref">Reference</span><span>Model 0, the yardstick.</span></span>
+                <span class="row"><span class="stamp stamp-comp">Comparable</span><span>Models 1–4, not significantly different from Model 0.</span></span>
+                <span class="row"><span class="stamp stamp-exp">Experimental</span><span>Models 5–6, significantly worse than Model 0.</span></span>
+              </span>
+            </dd></div>
+          </dl>
+        </section>
+
+        <section class="gloss-group" aria-labelledby="g-b">
+          <h3 id="g-b">Page B – Model Accuracy</h3>
+          <dl class="gloss">
+            <div><dt>Yardstick</dt><dd>Model 0's average error, the number every model is compared with.</dd></div>
+            <div><dt>Distance from Model 0 / “more error than Model 0”</dt><dd>How much larger a model's average miss is than Model 0's.<span class="judge">Shorter bars are closer; the “within 10%” line marks models that are nearly as good.</span></dd></div>
+            <div><dt>MAE</dt><dd>Average miss in pesos.<span class="judge">Lower is better.</span></dd></div>
+            <div><dt>RMSE</dt><dd>Like MAE, but large misses count more.<span class="judge">Lower is better.</span></dd></div>
+            <div><dt>MAPE</dt><dd>Average miss as a percentage of the rate.<span class="judge">Lower is better.</span></dd></div>
+            <div><dt>Beat M0</dt><dd>The share of test weeks in which a model was closer than Model 0.<span class="judge">50% is a coin flip.</span></dd></div>
+            <div><dt>Basis (Backtest / Live)</dt><dd>Backtest = the 77 held-out test weeks. Live = forecasts made in advance after the system went live, scored once the actual rate is known.</dd></div>
+            <div><dt>Live record / “weeks needed for a first verdict”</dt><dd>A live forecast counts only if it was made at least two days before its week ended.<span class="judge">A first verdict needs 8 scored weeks; a full read needs 26.</span></dd></div>
+            <div><dt>Movement of Exchange Rate and Selected Indicator</dt><dd>Each dot is one week.<span class="judge">Moving together does not mean one causes the other.</span></dd></div>
+          </dl>
+        </section>
+
+        <section class="gloss-group" aria-labelledby="g-c">
+          <h3 id="g-c">Page C – How the models were tested</h3>
+          <dl class="gloss">
+            <div><dt>Week ending (Sunday)</dt><dd>Weeks run Monday to Sunday and are labelled by their Sunday. Each forecast uses the 12 weeks before it.</dd></div>
+            <div><dt>Training / Validation / Testing</dt><dd>Three periods in time order. The models learn on training, settings are chosen on validation, and testing is kept unseen until the end.</dd></div>
+            <div><dt>Tuning score (Val MAE) vs Test score (MAE)</dt><dd>Error on the validation period versus the unseen test period.<span class="judge">A model that scores well in tuning but poorly in testing did not generalize.</span></dd></div>
+            <div><dt>Diebold-Mariano test / p-value / VS NAIVE</dt><dd>Checks whether a model's errors really differ from Model 0's.<span class="judge">p below 0.05 = a real difference (“Significantly worse” or “Significantly better”); otherwise “No significant difference”.</span></dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 DATA SOURCES -->
+  <section class="sec" id="sources" data-sec data-no="05" data-title="Data sources" aria-labelledby="h-src">
+    <header class="grid sec-head">
+      <p class="sec-no" aria-hidden="true">05</p>
+      <div class="sec-titles">
+        <h2 id="h-src">Data sources: four series feed every forecast.</h2>
+      </div>
+    </header>
+    <div class="grid">
+      <div class="full sources">
+        <div>
+          <h3>USD/PHP daily rates</h3>
+          <p class="prov">Bangko Sentral ng Pilipinas</p>
+          <p class="meta">Daily · Google Sheets</p>
+          <span class="stamp stamp-ref">Manual</span>
+        </div>
+        <div>
+          <h3>Philippine inflation</h3>
+          <p class="prov">Bangko Sentral ng Pilipinas</p>
+          <p class="meta">Monthly · Google Sheets</p>
+          <span class="stamp stamp-ref">Manual</span>
+        </div>
+        <div>
+          <h3>U.S. inflation</h3>
+          <p class="prov">Trading Economics</p>
+          <p class="meta">Monthly · Google Sheets</p>
+          <span class="stamp stamp-ref">Manual</span>
+        </div>
+        <div>
+          <h3>WTI crude oil, daily spot price</h3>
+          <p class="prov">U.S. EIA API</p>
+          <p class="meta">Daily · fetched by the weekly run</p>
+          <span class="stamp stamp-comp">Automatic</span>
+        </div>
+      </div>
+      <div class="aside src-note">
+        <p class="note"><span class="n">2</span>No free public API was available for the first three, so they are kept in Google Sheets and updated manually; WTI is fetched automatically.</p>
+      </div>
+    </div>
+  </section>
 </main>
 
-<!-- ================= FOOTER ================= -->
-<footer class="footer slide slide--end">
-  <div class="wrap footer__grid">
-    <div>
-      <h2>See this week's forecast on the live dashboard.</h2>
-      <dl>
-        <dt>Team</dt><dd>COGNATE Group 2, CPE-4103<ul class="members"><li>Annessa Acar</li><li>Neil T. Catilo</li><li>John M. Delen</li><li>Kelly D-Angelo B. Gonzales</li><li>Djohn Jared F. Larios</li><li>Joshua Gabriel M. De Castro</li><li>Christian Gabriel D. Hernandez</li><li>Brent Dale A. Marasigan</li><li>Aljay Neeson E. Rabano</li><li>Brandon Ace B. Villapando</li></ul></dd>
-        <dt>Course</dt><dd>CpEE 403 Data Mining</dd>
-        <dt>School</dt><dd>Batangas State University</dd>
-        <dt>Date</dt><dd><span class="ph-inline">December 7, 2026</span></dd>
-      </dl>
+<footer class="foot">
+  <div class="wrap grid foot-grid">
+    <div class="foot-id">
+      <strong><span data-site="team">COGNATE Group 2</span></strong>
+      <p data-site="members">[member names]</p>
+      <p><span data-site="course">CpEE 403 Cognate Elective 3 (Data Mining)</span> · <span data-site="school">Batangas State University, Alangilan</span></p>
+      <p class="mono" data-site="defenseDate">[defense date]</p>
     </div>
-    <div class="footer__end">
-      <a class="btn btn--primary" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener noreferrer" aria-label="Open live dashboard (opens in a new tab)">Open live dashboard ↗</a>
-      <a class="btn btn--ghost" href="#top" style="color:#fff;border-color:#fff">Back to top ↑</a>
+    <div class="foot-act">
+      <div class="foot-btns">
+        <a class="btn btn-sm" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="repo" href="#" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+      </div>
+      <a class="foot-next" href="system.html">Next: System &amp; results <span aria-hidden="true">→</span></a>
     </div>
   </div>
-  <div class="wrap"><p class="footer__small">USD/PHP Weekly Forecaster · Forecasts are for coursework and are not financial advice.</p></div>
 </footer>
 
+<ol class="dots" id="dots" aria-label="Sections"></ol>
+
 <script>
-(function () {
-  "use strict";
-  var DASH = "https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28";
-  var reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var sheetMQ = window.matchMedia("(max-width: 1099px)");
-  var hoverMQ = window.matchMedia("(hover: hover) and (pointer: fine)");
-  var snapMQ = window.matchMedia("(min-width: 1001px)");
-  var reduced = reduceMQ.matches;
+/* ==========================================================================
+   EDIT BEFORE THE DEFENSE — project details. Keep identical in both pages.
+   The site holds no live numbers: those are on the dashboard.
+   ========================================================================== */
+const SITE = {
+  dashboardUrl: "https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28",
+  repoUrl: "[repo URL]",
+  defenseDate: "[defense date]",
+  team: "COGNATE Group 2", members: "[member names]",
+  course: "CpEE 403 Cognate Elective 3 (Data Mining)", school: "Batangas State University, Alangilan"
+};
 
-  /* ---------- Numbers in Roboto tabular ---------- */
-  var NUM_RE = null;
-  try { NUM_RE = new RegExp("(?<![A-Za-z_\\d])([+\\-−]?\\d[\\d.,:]*(?:[–-]\\d[\\d.,:]*)*%?)", "g"); } catch (e) { NUM_RE = null; }
-  function numify(root) {
-    if (!NUM_RE) return;
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (n) {
-        var p = n.parentElement;
-        if (!p || !/\d/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
-        if (p.closest("script,style,code,svg,.n,.num,.node__step,td.r,.stage__count,.split__bar,title")) return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
-    var list = [], t;
-    while ((t = walker.nextNode())) list.push(t);
-    list.forEach(function (node) {
-      var s = node.nodeValue; NUM_RE.lastIndex = 0;
-      if (!NUM_RE.test(s)) return;
-      NUM_RE.lastIndex = 0;
-      var frag = document.createDocumentFragment(), last = 0, m;
-      while ((m = NUM_RE.exec(s))) {
-        if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
-        var sp = document.createElement("span"); sp.className = "n"; sp.textContent = m[0];
-        frag.appendChild(sp); last = m.index + m[0].length;
-      }
-      if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
-      node.parentNode.replaceChild(frag, node);
-    });
-  }
+/* ---------- Shared behaviour (identical in both pages) ---------- */
+const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ---------- Placeholder repo link ---------- */
-  var repo = document.getElementById("repo-link");
-  repo.addEventListener("click", function (e) { if (repo.getAttribute("href") === "#") e.preventDefault(); });
-
-  /* ---------- Next run (cron 17 22 * * 0 UTC = Monday 06:17 PHT) ---------- */
-  function nextRun(now) {
-    var t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 22, 17, 0));
-    t.setUTCDate(t.getUTCDate() + ((7 - t.getUTCDay()) % 7));
-    if (t <= now) t.setUTCDate(t.getUTCDate() + 7);
-    return t;
-  }
-  function fmtPHT(d) {
-    try {
-      var parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
-      var g = {}; parts.forEach(function (p) { g[p.type] = p.value; });
-      return g.weekday + " " + g.day + " " + g.month + " " + g.year + ", " + g.hour + ":" + g.minute + " PHT";
-    } catch (e) { return "Monday, 06:17 PHT"; }
-  }
-  function updateRun() {
-    var now = new Date(), t = nextRun(now), diff = Math.max(0, t - now);
-    var d = Math.floor(diff / 864e5), h = Math.floor(diff % 864e5 / 36e5), m = Math.floor(diff % 36e5 / 6e4);
-    var when = document.getElementById("next-run"), inn = document.getElementById("next-run-in");
-    when.innerHTML = '<span class="n">' + fmtPHT(t) + "</span>";
-    inn.innerHTML = 'In <span class="n">' + d + "d " + h + "h " + m + "m</span> · cron <code>17 22 * * 0</code> UTC";
-    var s = document.getElementById("sched-next");
-    if (s) s.innerHTML = '<span class="n">' + fmtPHT(t) + "</span>";
-  }
-
-  /* ---------- Diagram data ---------- */
-  var LANES = {
-    A: { name: "Lane A · Offline training", nodes: [
-      { id: "a1", title: "Raw sources", sub: "4 sources", kind: "data",
-        inputs: "Daily USD/PHP (Google Sheet), PH monthly inflation (Google Sheet), US monthly inflation (Google Sheet), weekly WTI crude oil price (EIA API).",
-        op: ["Pull every raw series into the training notebook."],
-        output: "Four raw tables, unchanged.", where: "Colab training notebooks" },
-      { id: "a2", title: "Cleaning & validation", sub: "No imputed rates",
-        inputs: "The four raw tables.",
-        op: ["Non-numeric cells are treated as missing.", "Exchange rates are never imputed.", "Duplicate and conflict checks.", "Blank months inside the history are rejected."],
-        output: "Clean daily rates and monthly series.", where: "Colab notebooks and preprocessing scripts" },
-      { id: "a3", title: "Weekly aggregation", sub: "Monday–Sunday weeks",
-        inputs: "Clean daily USD/PHP.",
-        op: ["Group days into Monday–Sunday weeks.", "Take the weekly mean of daily rates.", "Keep only complete weeks."],
-        output: "One row per complete week.", where: "Preprocessing scripts" },
-      { id: "a4", title: "Feature engineering", sub: "MA7 · 12-week window",
-        inputs: "Weekly rates, monthly inflation, weekly WTI.",
-        op: ["MA7: 7-week rolling mean of weekly rates.", "Inflation matched by the calendar month of each week's end date.", "Each sample looks back 12 weeks."],
-        output: "Model-ready feature windows.", where: "Preprocessing scripts" },
-      { id: "a5", title: "Chronological split", sub: "346 / 75 / 77 weeks", extra: "split",
-        inputs: "Feature windows in time order.",
-        op: ["Train: 2017-02-12 to 2023-09-24 (346 weeks).", "Validation: 2023-10-01 to 2025-03-02 (75 weeks).", "Test: 2025-03-09 to 2026-08-23 (77 weeks)."],
-        output: "Three time-ordered sets. Never shuffled.", where: "Colab training notebooks" },
-      { id: "a6", title: "Scaling", sub: "Fit on train only",
-        inputs: "Train, validation and test sets.",
-        op: ["Fit scalers on training data only.", "Apply the same scalers to validation and test."],
-        output: "Scaled sets plus saved scalers.", where: "Colab training notebooks",
-        note: "Fitting on training data only prevents leakage: the model never sees future statistics." },
-      { id: "a7", title: "LSTM training & tuning", sub: "Models 0–6",
-        inputs: "Scaled training and validation sets.",
-        op: ["Train 6 LSTM variants (Models 1–6).", "Model 0 naive baseline: next week = this week.", "Tune hyperparameters on validation."],
-        output: "Seven trained candidates.", where: "Colab training notebooks" },
-      { id: "a8", title: "Evaluation", sub: "Metrics, DM, SHAP",
-        inputs: "Trained models and the held-out test set.",
-        op: ["MAE, RMSE, MAPE, directional accuracy.", "Diebold-Mariano test against Model 0.", "SHAP and LIME explanations."],
-        output: "Scores and the choice of Model 2.", where: "Colab training notebooks" },
-      { id: "a9", title: "Saved model artifacts", sub: "Models, scalers, registry",
-        inputs: "Final trained models and fitted scalers.",
-        op: ["Serialize every model and its scalers.", "Record them in a model registry.", "Write model_scorecard.csv."],
-        output: "Serialized models, scalers, model registry, model_scorecard.csv.", where: "Repository (models folder)",
-        note: "Trained once, reused weekly by Lane B at step B5." }
-    ]},
-    B: { name: "Lane B · Weekly inference", nodes: [
-      { id: "b1", title: "GitHub Actions schedule", sub: "Mon 06:17 PHT", extra: "sched",
-        inputs: "The clock.",
-        op: ["Runs every Monday 06:17 PHT.", "Cron \"17 22 * * 0\" in UTC (Sunday 22:17 UTC).", "[plus Thursday 06:17 PHT for the WTI update, if added]"],
-        output: "A fresh workflow run.", where: "GitHub Actions workflow" },
-      { id: "b2", title: "Fetch latest data", sub: "Sheets + EIA API", kind: "data",
-        inputs: "Daily USD/PHP, PH and US inflation (Google Sheets), weekly WTI (EIA API).",
-        op: ["Download the latest version of every input."],
-        output: "Up-to-date raw series.", where: "Weekly workflow" },
-      { id: "b3", title: "Guards & validation", sub: "Stop on any failure",
-        inputs: "Latest raw series.",
-        op: ["Reject weekend-dated or placeholder rates.", "Block stale inflation (more than 2 months carried forward).", "Drop the unfinished current week.", "Require 12 consecutive Monday–Sunday weeks with finite values."],
-        output: "Validated data, or a stopped run.", where: "Weekly workflow",
-        note: "If any check fails, the run stops and nothing is published.", warn: true },
-      { id: "b4", title: "Build prediction dataset", sub: "Last 12 weeks",
-        inputs: "Validated series.",
-        op: ["Rebuild the same weekly features used in training.", "Take the last 12 complete weeks as the input window."],
-        output: "Prediction-ready feature window.", where: "build_prediction_dataset.py" },
-      { id: "b5", title: "Load saved models", sub: "From Lane A",
-        inputs: "Saved model artifacts from step A9.",
-        op: ["Load the serialized models.", "Load the scalers fitted on training data."],
-        output: "Models ready to predict.", where: "predict.py",
-        note: "No retraining here. The models were trained once and are reused every week." },
-      { id: "b6", title: "Predict next week", sub: "Model 2 headline",
-        inputs: "Feature window and loaded models.",
-        op: ["Forecast next week's average USD/PHP with each model.", "Model 2 is the headline forecast."],
-        output: "One forecast per model for the target week.", where: "predict.py" },
-      { id: "b7", title: "Publish forecasts", sub: "Upsert, keep history",
-        inputs: "This week's forecasts.",
-        op: ["Upsert new forecasts.", "Keep earlier advance forecasts so they can be scored when actuals arrive."],
-        output: "Updated forecast history.", where: "publish_forecasts.py" },
-      { id: "b8", title: "Publish dashboard tables", sub: "7 tabs",
-        inputs: "Forecast history and actual rates.",
-        op: ["Write the tabs: Actuals, Latest, Evaluation, Forecast_View, Forecast_Trend, Metrics, Run_Log."],
-        output: "Dashboard-ready tables.", where: "publish_dashboard_data.py" },
-      { id: "b9", title: "Google Sheet", sub: "Single source for the dashboard",
-        inputs: "The 7 tabs, via the Google Sheets API.",
-        op: ["Stores everything the dashboard shows."],
-        output: "One sheet Looker Studio can read.", where: "Google Sheets" },
-      { id: "b10", title: "Looker Studio dashboard", sub: "Pages A, B, C",
-        inputs: "The Google Sheet.",
-        op: ["Page A: Forecast.", "Page B: Metrics.", "Page C: Static test results."],
-        output: "Interactive charts for readers.", where: "Looker Studio", extra: "guide" },
-      { id: "b11", title: "End user", sub: "Open live dashboard ↗", kind: "end",
-        inputs: "The live dashboard.",
-        op: ["Reads this week's forecast and how well each model has done."],
-        output: "An informed view of next week's USD/PHP.", where: "Any browser", extra: "dash" }
-    ]}
-  };
-
-  var ORDER = LANES.A.nodes.concat(LANES.B.nodes);
-  ORDER.forEach(function (n, i) { n.lane = i < LANES.A.nodes.length ? "A" : "B"; n.step = n.lane + (n.lane === "A" ? i + 1 : i - LANES.A.nodes.length + 1); n.idx = i; });
-  var byId = {}; ORDER.forEach(function (n) { byId[n.id] = n; });
-
-  /* ---------- Build nodes ---------- */
-  function buildNode(n) {
-    var el = document.createElement(n.kind === "end" ? "a" : "button");
-    if (n.kind === "end") { el.href = DASH; el.target = "_blank"; el.rel = "noopener noreferrer"; el.setAttribute("aria-label", "Step " + n.step + ": End user. Open live dashboard (opens in a new tab)"); }
-    else { el.type = "button"; el.setAttribute("aria-label", "Step " + n.step + ": " + n.title + ". Show details"); el.setAttribute("aria-controls", "panel"); }
-    el.className = "node" + (n.kind === "data" ? " node--data" : "") + (n.kind === "end" ? " node--end" : "");
-    el.dataset.id = n.id;
-    el.innerHTML = '<span class="node__step" aria-hidden="true">' + n.step + '</span><span class="node__label" aria-hidden="true">' + n.title + '</span><span class="node__sub" aria-hidden="true">' + n.sub + "</span>";
-    n.el = el;
-    return el;
-  }
-  var gridA = document.getElementById("grid-a"), gridB = document.getElementById("grid-b");
-  LANES.A.nodes.forEach(function (n) { gridA.appendChild(buildNode(n)); });
-  LANES.B.nodes.forEach(function (n) { gridB.appendChild(buildNode(n)); });
-
-  /* ticks */
-  var ticks = document.getElementById("ticks");
-  ORDER.forEach(function (n, i) {
-    if (i === LANES.A.nodes.length) { var g = document.createElement("span"); g.className = "gap"; ticks.appendChild(g); }
-    var s = document.createElement("span"); n.tick = s; ticks.appendChild(s);
+(function bindSite(){
+  document.querySelectorAll("[data-site]").forEach(el => { const v = SITE[el.dataset.site]; if (v !== undefined) el.textContent = v; });
+  document.querySelectorAll('[data-link="dashboard"]').forEach(a => a.href = SITE.dashboardUrl);
+  const repoOk = /^https?:\/\//.test(SITE.repoUrl);
+  document.querySelectorAll('[data-link="repo"]').forEach(a => {
+    if (repoOk) a.href = SITE.repoUrl;
+    else { a.removeAttribute("href"); a.removeAttribute("target"); a.setAttribute("aria-disabled", "true"); a.title = "Repository link coming soon"; }
   });
 
-  /* ---------- Layout ---------- */
-  var board = document.getElementById("board");
-  var svg = document.getElementById("wires");
-  var wireG = document.getElementById("wire-g"), labelG = document.getElementById("label-g"), pktG = document.getElementById("packet-g");
-  var SVGNS = "http://www.w3.org/2000/svg";
-  var cols = 6;
-  var conns = []; // {from,to,path,len,bridge}
+  /* Evergreen ticker: nothing in it changes week to week */
+  const items = [
+    "Runs every Monday &amp; Thursday", "<b>09:00 PHT</b>", "<b>4</b> data sources", "<b>7</b> models", "<b>517</b> weeks of history"
+  ];
+  const link = (tab) => '<a href="' + SITE.dashboardUrl + '" target="_blank" rel="noopener"' + (tab ? "" : ' tabindex="-1"') + '>Live numbers on the dashboard ↗</a>';
+  const set = tab => items.map(t => "<span>" + t + "</span>").join('<span class="sep" aria-hidden="true">·</span>') +
+    '<span class="sep" aria-hidden="true">·</span><span>' + link(tab) + '</span><span class="sep" aria-hidden="true">·</span>';
+  const track = document.getElementById("tickerTrack");
+  if (track) track.innerHTML = '<div class="ticker-set">' + set(true) + '</div><div class="ticker-set" aria-hidden="true">' + set(false) + "</div>";
+  const tk = document.getElementById("ticker"), btn = document.getElementById("tickerBtn");
+  if (btn) btn.addEventListener("click", () => {
+    const p = tk.classList.toggle("is-paused");
+    btn.textContent = p ? "Play" : "Pause";
+  });
+})();
 
-  function snake(i, c) { var r = Math.floor(i / c), k = i % c; return { row: r + 1, col: (r % 2 === 0 ? k : c - 1 - k) + 1 }; }
+/* Header height → scroll offsets */
+const head = document.getElementById("siteHead"), tickerEl = document.getElementById("ticker");
+const pinned = el => el && getComputedStyle(el).position === "sticky" ? el.offsetHeight : 0;
+function hdrH(){ return pinned(head) + pinned(tickerEl); }
+function setHdr(){
+  const r = document.documentElement.style;
+  r.setProperty("--navh", head.offsetHeight + "px");
+  r.setProperty("--hdr", hdrH() + "px");
+}
+setHdr(); window.addEventListener("resize", setHdr);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHdr);
 
-  function placeNodes() {
-    var w = board.clientWidth;
-    cols = w >= 900 ? 6 : (w >= 600 ? 4 : 1);
-    board.style.setProperty("--cols", cols);
-    board.style.setProperty("--cgap", cols === 6 ? "40px" : "44px");
-    [LANES.A.nodes, LANES.B.nodes].forEach(function (list) {
-      list.forEach(function (n, i) { var p = snake(i, cols); n.row = p.row; n.col = p.col; n.el.style.gridRow = p.row; n.el.style.gridColumn = p.col; });
-    });
+/* Presentation mode: section dots + PageUp/PageDown/←/→ */
+(function presentation(){
+  const secs = Array.from(document.querySelectorAll("[data-sec]"));
+  const dots = document.getElementById("dots");
+  const btns = secs.map((s, i) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button";
+    const label = (s.dataset.no || String(i + 1).padStart(2, "0")) + " " + (s.dataset.title || "");
+    b.setAttribute("aria-label", "Go to " + label);
+    b.innerHTML = '<span class="lbl" aria-hidden="true">' + label + "</span>";
+    b.addEventListener("click", () => jump(s.offsetTop - hdrH() + 1));
+    li.appendChild(b); dots.appendChild(li); return b;
+  });
+  const hdr = hdrH;
+  function current(){
+    const y = window.scrollY + hdr() + 8; let c = 0;
+    secs.forEach((s, i) => { if (s.offsetTop <= y) c = i; });
+    return c;
   }
-
-  function rectOf(el, base) { var r = el.getBoundingClientRect(); return { l: r.left - base.left, t: r.top - base.top, r: r.right - base.left, b: r.bottom - base.top, cx: (r.left + r.right) / 2 - base.left, cy: (r.top + r.bottom) / 2 - base.top }; }
-
-  function el(tag, attrs) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
-
-  var bridgeLabel = null;
-  function drawWires() {
-    var base = board.getBoundingClientRect();
-    var W = board.clientWidth, H = board.clientHeight;
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    wireG.textContent = ""; labelG.textContent = "";
-    conns.forEach(function (c) { if (c.pkt) c.pkt.remove(); });
-    conns = [];
-    var PAD = 4;
-    [LANES.A.nodes, LANES.B.nodes].forEach(function (list) {
-      for (var i = 0; i < list.length - 1; i++) {
-        var a = list[i], b = list[i + 1], ra = rectOf(a.el, base), rb = rectOf(b.el, base), d;
-        if (a.row === b.row) {
-          if (b.col > a.col) d = "M" + (ra.r + PAD) + " " + ra.cy + " L" + (rb.l - PAD) + " " + ra.cy;
-          else d = "M" + (ra.l - PAD) + " " + ra.cy + " L" + (rb.r + PAD) + " " + ra.cy;
-        } else {
-          var x = (ra.cx + rb.cx) / 2;
-          d = "M" + x + " " + (ra.b + PAD) + " L" + x + " " + (rb.t - PAD);
-        }
-        addConn(a, b, d, false);
-      }
-    });
-    // bridge A9 -> B5
-    var A9 = byId.a9, B5 = byId.b5, r9 = rectOf(A9.el, base), r5 = rectOf(B5.el, base);
-    var laneA = rectOf(document.getElementById("lane-a"), base), laneBHead = rectOf(document.querySelector("#lane-b .lane__head"), base);
-    var gapMid = (laneA.b + laneBHead.t) / 2, d2, lx, ly, anchor;
-    var lastRowA = Math.max.apply(null, LANES.A.nodes.map(function (n) { return n.row; }));
-    if (A9.row === lastRowA && B5.row === 1 && cols > 1) {
-      var y1 = r9.b + PAD, y2 = r5.t - PAD;
-      d2 = "M" + r9.cx + " " + y1 + " C" + r9.cx + " " + (y1 + (y2 - y1) * 0.55) + " " + r5.cx + " " + (y1 + (y2 - y1) * 0.45) + " " + r5.cx + " " + y2;
-      lx = (r9.cx + r5.cx) / 2 + 12; ly = gapMid + 5; anchor = "start";
+  function mark(){ const c = current(); btns.forEach((b, i) => b.setAttribute("aria-current", i === c ? "true" : "false")); }
+  function jump(top){ window.scrollTo({ top: Math.max(0, top), behavior: REDUCE ? "auto" : "smooth" }); }
+  function step(dir){
+    const c = current(), s = secs[c], view = window.innerHeight - hdr();
+    const top = s.offsetTop - hdr(), bottom = s.offsetTop + s.offsetHeight;
+    if (dir > 0){
+      if (bottom > window.scrollY + window.innerHeight + 40) jump(Math.min(window.scrollY + view * 0.85, bottom - window.innerHeight));
+      else if (secs[c + 1]) jump(secs[c + 1].offsetTop - hdr() + 1);
+      else jump(document.documentElement.scrollHeight);
     } else {
-      var gx = Math.min(W - 14, Math.max(r9.r, r5.r) + 18);
-      d2 = "M" + (r9.r + PAD) + " " + r9.cy + " L" + gx + " " + r9.cy + " L" + gx + " " + r5.cy + " L" + (r5.r + PAD) + " " + r5.cy;
-      lx = gx - 8; ly = gapMid + 5; anchor = "end";
-    }
-    addConn(A9, B5, d2, true);
-    bridgeLabel = el("text", { x: lx, y: ly, "text-anchor": anchor, "class": "wire-label" });
-    bridgeLabel.textContent = "trained once, reused weekly";
-    labelG.appendChild(bridgeLabel);
-    applyState();
-  }
-
-  function addConn(a, b, d, bridge) {
-    var p = el("path", { d: d, "class": "wire" + (bridge ? " bridge" : "") });
-    wireG.appendChild(p);
-    var pkt = el("g", { "class": "pkt", opacity: "0" });
-    pkt.appendChild(el("circle", { r: "8", fill: "#30D9BA", opacity: "0.4" }));
-    pkt.appendChild(el("circle", { r: "4", fill: "#1D9F87" }));
-    pkt.appendChild(el("circle", { r: "1.6", fill: "#FFFFFF" }));
-    pktG.appendChild(pkt);
-    var c = { from: a, to: b, path: p, len: p.getTotalLength(), bridge: bridge, pkt: pkt, off: Math.random() };
-    conns.push(c);
-  }
-
-  /* ---------- State ---------- */
-  var stage = -1; // -1 = overview
-  var playing = false, playTimer = null;
-  var transit = null; // {conns:[...], start}
-  var LAST = ORDER.length - 1;
-
-  function connDone(c) {
-    if (stage < 0) return true;
-    if (c.bridge) return stage >= byId.a9.idx;
-    return c.to.idx <= stage;
-  }
-
-  function applyState() {
-    if (!playing) document.getElementById("play-label").textContent = stage === LAST ? "Replay" : "Play";
-    ORDER.forEach(function (n) {
-      n.el.removeAttribute("aria-current");
-      n.el.classList.remove("is-done", "is-current", "is-todo");
-      n.tick.className = "";
-      if (stage < 0) { n.el.classList.add("is-done"); n.tick.className = "on"; return; }
-      if (n.idx < stage) { n.el.classList.add("is-done"); n.tick.className = "on"; }
-      else if (n.idx === stage) { n.el.classList.add("is-current"); n.tick.className = "cur"; }
-      else n.el.classList.add("is-todo");
-      if (n.idx === stage) n.el.setAttribute("aria-current", "step"); else n.el.removeAttribute("aria-current");
-    });
-    conns.forEach(function (c) {
-      var done = connDone(c);
-      c.path.setAttribute("class", "wire " + (done ? "done" : "todo") + (c.bridge ? " bridge" : ""));
-      c.path.setAttribute("marker-end", done ? "url(#arrow-done)" : "url(#arrow-todo)");
-    });
-    if (bridgeLabel) bridgeLabel.setAttribute("class", "wire-label" + (connDone(conns[conns.length - 1]) ? "" : " todo"));
-    var st = document.getElementById("stage-text");
-    if (stage < 0) st.innerHTML = "<b>Overview</b> · Press Play, or Step to go one stage at a time." + (hoverMQ.matches ? "<span class=\"keys\"> Clicker and ← → keys work too.</span>" : "");
-    else {
-      var n = ORDER[stage];
-      st.innerHTML = '<span class="stage__count">Stage ' + (stage + 1) + " of " + ORDER.length + "</span> · " + (n.lane === "A" ? "Lane A" : "Lane B") + " · <b>" + n.title + "</b>";
+      if (window.scrollY > top + 40) jump(Math.max(top + 1, window.scrollY - view * 0.85));
+      else if (secs[c - 1]) jump(secs[c - 1].offsetTop - hdr() + 1);
     }
   }
-
-  function goTo(i, opts) {
-    opts = opts || {};
-    var prev = stage;
-    stage = Math.max(-1, Math.min(LAST, i));
-    applyState();
-    if (!reduced && stage >= 0 && stage === prev + 1) {
-      var into = conns.filter(function (c) { return c.to === ORDER[stage]; });
-      if (into.length) transit = { conns: into, start: performance.now() };
-      else transit = null;
-    } else transit = null;
-    if (opts.panel !== false) showPanel(stage < 0 ? null : ORDER[stage]);
-    if (opts.follow && stage >= 0) follow(ORDER[stage].el);
-    ensureLoop();
-  }
-  function follow(node) {
-    var r = node.getBoundingClientRect();
-    var top = document.querySelector(".controls").getBoundingClientRect().bottom + 12;
-    var bottom = window.innerHeight - 16;
-    if (r.top >= top && r.bottom <= bottom) return;
-    if (snapMQ.matches) {
-      /* The diagram fits one screen here: snap to the controls + board view instead of nudging */
-      document.getElementById("diagram-anchor").scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
-      return;
-    }
-    var dy = r.top < top ? r.top - top : Math.min(r.bottom - bottom, r.top - top);
-    window.scrollBy({ top: dy, behavior: reduced ? "auto" : "smooth" });
-  }
-
-  /* ---------- Playback ---------- */
-  var playBtn = document.getElementById("btn-play");
-  function setPlaying(p) {
-    playing = p;
-    playBtn.setAttribute("aria-pressed", p ? "true" : "false");
-    document.getElementById("play-label").textContent = p ? "Pause" : (stage === LAST ? "Replay" : "Play");
-    document.getElementById("play-icon").setAttribute("d", p ? "M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" : "M4 2.5v11l9-5.5z");
-    clearTimeout(playTimer);
-    if (p) schedule();
-  }
-  function schedule() {
-    playTimer = setTimeout(function () {
-      if (!playing) return;
-      if (stage >= LAST) { setPlaying(false); return; }
-      goTo(stage + 1, { follow: true });
-      if (stage >= LAST) { setPlaying(false); return; }
-      schedule();
-    }, 4500);
-  }
-  playBtn.addEventListener("click", function () {
-    if (playing) { setPlaying(false); return; }
-    if (stage < 0 || stage >= LAST) goTo(0, { follow: true });
-    setPlaying(true);
+  document.addEventListener("keydown", e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === "PageDown" || e.key === "ArrowRight"){ e.preventDefault(); step(1); }
+    else if (e.key === "PageUp" || e.key === "ArrowLeft"){ e.preventDefault(); step(-1); }
   });
-  function stepFwd() { setPlaying(false); goTo(stage >= LAST ? LAST : stage + 1, { follow: true }); }
-  function stepBack() { setPlaying(false); goTo(stage <= 0 ? 0 : stage - 1, { follow: true }); }
-  function resetAll() { setPlaying(false); goTo(-1); }
-  document.getElementById("btn-step").addEventListener("click", stepFwd);
-  document.getElementById("btn-back").addEventListener("click", stepBack);
-  document.getElementById("btn-reset").addEventListener("click", resetAll);
-  /* Presenter keys: work only while the diagram fills most of the screen */
-  function diagramOnScreen() {
-    var r = board.getBoundingClientRect();
-    var vis = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
-    return vis > Math.min(r.height, window.innerHeight) * 0.5;
-  }
-  document.addEventListener("keydown", function (e) {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || panel.classList.contains("is-open")) return;
-    var a = document.activeElement, tag = a && a.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (a && a.isContentEditable)) return;
-    if (!diagramOnScreen()) return;
-    var onButton = tag === "BUTTON" || tag === "A" || tag === "SUMMARY";
-    switch (e.key) {
-      /* At the last stage PageDown moves on to the next slide; before the first, PageUp goes back */
-      case "ArrowRight": case "PageDown": if (stage >= LAST) return; e.preventDefault(); stepFwd(); break;
-      case "ArrowLeft": case "PageUp":
-        if (stage < 0) return;
-        e.preventDefault();
-        if (stage === 0) resetAll(); else stepBack();
-        break;
-      case "Home": e.preventDefault(); resetAll(); break;
-      case " ": if (onButton) return; e.preventDefault(); playBtn.click(); break;
-    }
-  });
+  let raf = 0;
+  window.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); }, { passive:true });
+  mark();
+})();
 
-  /* ---------- Panel ---------- */
-  var panel = document.getElementById("panel"), panelBody = document.getElementById("panel-body"), scrim = document.getElementById("scrim");
-  var lastOpener = null;
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-  function fmtText(s) {
-    return esc(s).replace(/(\[[^\]]+\])/g, '<span class="ph-inline">$1</span>')
-      .replace(/\b([a-z_]+\.(?:py|csv))\b/g, "<code>$1</code>");
-  }
-  function overviewHTML() {
-    return '<p class="panel__eyebrow">Overview</p><h3 id="panel-title" tabindex="-1">How it fits together</h3>' +
-      '<dl class="facts"><div><dt>Lane A, once</dt><dd>Clean the data, build weekly features, train seven models, test them, and save the winner and its scalers.</dd></div>' +
-      '<div><dt>Lane B, every Monday</dt><dd>Fetch fresh data, run the guards, forecast next week with the saved models, and publish to the Google Sheet behind the dashboard.</dd></div>' +
-      '<div><dt>Safety</dt><dd>If any guard fails, the run stops and nothing is published.</dd></div></dl>' +
-      '<p class="panel__hint">Press Play to walk through all 20 stages, or select any step.</p>';
-  }
-  function nodeHTML(n) {
-    var h = '<p class="panel__eyebrow' + (n.kind === "data" ? " red" : "") + '"><span class="node__step" style="' + (n.kind === "data" ? "border-color:#9F1D35;color:#9F1D35" : "") + '">' + n.step + "</span>" + (n.lane === "A" ? "Lane A · Training" : "Lane B · Weekly run") + "</p>";
-    h += '<h3 id="panel-title" tabindex="-1">' + esc(n.title) + "</h3>";
-    h += '<dl class="facts">';
-    h += "<div><dt>Inputs</dt><dd>" + fmtText(n.inputs) + "</dd></div>";
-    h += "<div><dt>What happens</dt><dd>" + (n.op.length > 1 ? "<ul>" + n.op.map(function (o) { return "<li>" + fmtText(o) + "</li>"; }).join("") + "</ul>" : fmtText(n.op[0])) + "</dd></div>";
-    h += "<div><dt>Output</dt><dd>" + fmtText(n.output) + "</dd></div>";
-    h += "<div><dt>File / script</dt><dd>" + fmtText(n.where) + "</dd></div>";
-    h += "</dl>";
-    if (n.extra === "split") {
-      h += '<div class="split" aria-label="Split to scale: train 346 weeks, validation 75 weeks, test 77 weeks"><div class="split__bar"><span class="tr" style="width:69.5%">346</span><span class="va" style="width:15%">75</span><span class="te" style="width:15.5%">77</span></div>' +
-        '<div class="split__legend"><span><b>Train</b> 2017-02-12 to 2023-09-24</span><span><b>Validation</b> 2023-10-01 to 2025-03-02</span><span><b>Test</b> 2025-03-09 to 2026-08-23</span></div></div>';
-    }
-    if (n.extra === "sched") h += '<p class="panel__note">Next scheduled run: <b id="sched-next"></b></p>';
-    if (n.note) h += '<p class="panel__note' + (n.warn ? " warn" : "") + '">' + fmtText(n.note) + "</p>";
-    if (n.extra === "guide") h += '<p class="panel__hint"><a href="#guide">How to read each page</a></p>';
-    if (n.extra === "dash") h += '<a class="btn btn--primary" href="' + DASH + '" target="_blank" rel="noopener noreferrer" aria-label="Open live dashboard (opens in a new tab)">Open live dashboard ↗</a>';
-    return h;
-  }
-  var shownId = "overview";
-  function showPanel(n) {
-    var id = n ? n.id : "overview";
-    if (id === shownId) return;
-    shownId = id;
-    panelBody.innerHTML = n ? nodeHTML(n) : overviewHTML();
-    numify(panelBody);
-    if (n && n.extra === "sched") updateRun();
-    panelBody.classList.remove("swap"); void panelBody.offsetWidth; panelBody.classList.add("swap");
-  }
-  function openSheet(opener) {
-    if (!sheetMQ.matches) return;
-    lastOpener = opener || null;
-    panel.classList.add("is-open"); scrim.classList.add("is-open");
-    panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true");
-    var t = document.getElementById("panel-title"); if (t) t.focus({ preventScroll: true });
-  }
-  function closeSheet() {
-    if (!panel.classList.contains("is-open")) return;
-    panel.classList.remove("is-open"); scrim.classList.remove("is-open");
-    panel.removeAttribute("role"); panel.removeAttribute("aria-modal");
-    if (lastOpener) lastOpener.focus({ preventScroll: true });
-  }
-  document.getElementById("panel-close").addEventListener("click", closeSheet);
-  scrim.addEventListener("click", closeSheet);
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeSheet();
-    if (e.key === "Tab" && panel.classList.contains("is-open")) {
-      var f = panel.querySelectorAll("button, a[href], [tabindex='-1']");
-      var list = Array.prototype.filter.call(f, function (x) { return x.offsetParent !== null; });
-      if (!list.length) return;
-      var first = list[0], last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    }
+/* Count-up pull figures: <span data-count="0.35" data-dec="2" data-pre="₱" data-suf=""> */
+(function countUp(){
+  const els = document.querySelectorAll("[data-count]");
+  if (!els.length) return;
+  const fmt = (el, v) => (el.dataset.pre || "") + v.toFixed(+el.dataset.dec || 0) + (el.dataset.suf || "");
+  /* Screen readers always get the final value; the animated digits are visual only */
+  els.forEach(el => {
+    const sr = document.createElement("span");
+    sr.className = "sr-only"; sr.textContent = fmt(el, parseFloat(el.dataset.count));
+    el.after(sr); el.setAttribute("aria-hidden", "true");
   });
-  sheetMQ.addEventListener("change", function () { if (!sheetMQ.matches) closeSheet(); });
+  if (REDUCE || !("IntersectionObserver" in window)) return;
+  const finish = () => els.forEach(el => { el.dataset.done = "1"; el.textContent = fmt(el, parseFloat(el.dataset.count)); });
+  window.addEventListener("beforeprint", finish);
+  /* Only figures below the fold start from zero */
+  els.forEach(el => { if (el.getBoundingClientRect().top > window.innerHeight) el.textContent = fmt(el, 0); else el.dataset.done = "1"; });
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    if (en.target.dataset.done) return;
+    en.target.dataset.done = "1";
+    const el = en.target, end = parseFloat(el.dataset.count), t0 = performance.now(), dur = 1400;
+    (function f(t){ const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(el, end * e); if (k < 1) requestAnimationFrame(f); })(t0);
+  }), { threshold: 0.6 });
+  els.forEach(el => io.observe(el));
+})();
 
-  /* node interactions */
-  var hoverTimer = null;
-  ORDER.forEach(function (n) {
-    n.el.addEventListener("click", function () {
-      setPlaying(false);
-      goTo(n.idx);
-      if (n.kind !== "end") openSheet(n.el);
-    });
-    n.el.addEventListener("pointerenter", function () {
-      if (!hoverMQ.matches || sheetMQ.matches || stage >= 0) return;
-      clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(function () { showPanel(n); }, 140);
-    });
-    n.el.addEventListener("focus", function () { if (!sheetMQ.matches) showPanel(n); });
-  });
-  board.addEventListener("pointerleave", function () {
-    clearTimeout(hoverTimer);
-    if (!hoverMQ.matches || sheetMQ.matches || stage >= 0) return;
-    hoverTimer = setTimeout(function () { showPanel(null); }, 250);
-  });
+/* ---------- Page 1 only ---------- */
 
-  /* ---------- Packet animation ---------- */
-  var rafId = null, visible = true;
-  var SPEED = 110; // px per second
-  var TRANSIT_MS = 900;
-  function ensureLoop() {
-    if (reduced || !visible || document.hidden) { stopLoop(); hidePackets(); return; }
-    if (!rafId) rafId = requestAnimationFrame(frame);
-  }
-  function stopLoop() { if (rafId) cancelAnimationFrame(rafId); rafId = null; }
-  function hidePackets() { conns.forEach(function (c) { c.pkt.setAttribute("opacity", "0"); }); }
-  function place(c, dist, op, scale) {
-    var p = c.path.getPointAtLength(dist);
-    c.pkt.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ") scale(" + scale + ")");
-    c.pkt.setAttribute("opacity", op);
-  }
-  function frame(now) {
-    rafId = null;
-    var inTransit = {};
-    if (transit) {
-      var k = (now - transit.start) / TRANSIT_MS;
-      if (k >= 1) transit = null;
-      else {
-        var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        transit.conns.forEach(function (c) { inTransit[conns.indexOf(c)] = true; place(c, e * c.len, 1, 1.35); });
+/* Guilloché rosette: layered sine curves in polar form, like a banknote security pattern */
+(function rosette(){
+  const svg = document.getElementById("rosette"); if (!svg) return;
+  const C = 500, TAU = Math.PI * 2, N = 420;
+  const bands = [
+    { R:400, a:44, n:24, b:10, m:6,  k:14 },
+    { R:292, a:40, n:18, b:9,  m:5,  k:12 },
+    { R:186, a:30, n:12, b:7,  m:4,  k:10 },
+    { R:92,  a:22, n:8,  b:0,  m:1,  k:8  }
+  ];
+  let out = "";
+  bands.forEach(B => {
+    for (let i = 0; i < B.k; i++){
+      const ph = i * TAU / B.k;
+      let d = "";
+      for (let j = 0; j <= N; j++){
+        const t = j / N * TAU;
+        const r = B.R + B.a * Math.sin(B.n * t + ph) + B.b * Math.sin(B.m * t - ph);
+        d += (j ? "L" : "M") + (C + r * Math.cos(t)).toFixed(1) + " " + (C + r * Math.sin(t)).toFixed(1);
       }
+      out += '<path d="' + d + 'Z"/>';
     }
-    conns.forEach(function (c, i) {
-      if (inTransit[i]) return;
-      if (!connDone(c)) { c.pkt.setAttribute("opacity", "0"); return; }
-      var cycle = c.len + 60;
-      var dist = ((now / 1000) * SPEED + c.off * cycle) % cycle;
-      if (dist > c.len) { c.pkt.setAttribute("opacity", "0"); return; }
-      var fade = Math.min(1, dist / 14, (c.len - dist) / 14);
-      place(c, dist, (0.85 * fade).toFixed(2), 0.85);
-    });
-    rafId = requestAnimationFrame(frame);
-  }
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(function (es) { visible = es[0].isIntersecting; ensureLoop(); }, { rootMargin: "100px" }).observe(board);
-  }
-  document.addEventListener("visibilitychange", ensureLoop);
-  function onReduceChange() {
-    reduced = reduceMQ.matches;
-    document.getElementById("rm-note").hidden = !reduced;
-    ensureLoop();
-  }
-  reduceMQ.addEventListener("change", onReduceChange);
-
-  /* ---------- Relayout ---------- */
-  var lastW = 0, raf2 = null;
-  function relayout() {
-    placeNodes();
-    drawWires();
-  }
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(function () {
-      if (raf2) cancelAnimationFrame(raf2);
-      raf2 = requestAnimationFrame(relayout);
-    }).observe(board);
-  } else window.addEventListener("resize", relayout);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
-
-  /* ---------- Nav active section ---------- */
-  var links = Array.prototype.slice.call(document.querySelectorAll(".nav__links a"));
-  var secs = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
-  function markNav() {
-    var y = window.scrollY + window.innerHeight * 0.35, cur = null;
-    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs.length - 1;
-    links.forEach(function (a, i) {
-      if (i === cur) { a.setAttribute("aria-current", "true"); if (a.scrollIntoView && a.parentElement.parentElement.scrollWidth > a.parentElement.parentElement.clientWidth) a.parentElement.parentElement.scrollLeft = a.offsetLeft - 16; }
-      else a.removeAttribute("aria-current");
-    });
-  }
-  var navTick = false;
-  window.addEventListener("scroll", function () { if (!navTick) { navTick = true; requestAnimationFrame(function () { navTick = false; markNav(); }); } }, { passive: true });
-
-  /* ---------- Reveal on scroll ---------- */
-  (function () {
-    if (reduced || !("IntersectionObserver" in window)) return;
-    var groups = [".section__head", ".bg-grid > *", ".pages > *", ".sub-h", ".gloss > *", ".groups > *", ".results", ".board", ".stack > *", ".repo", ".footer__grid > *"];
-    var targets = [];
-    groups.forEach(function (sel) {
-      Array.prototype.forEach.call(document.querySelectorAll(sel), function (el, i) {
-        el.classList.add("rv"); el.style.setProperty("--i", Math.min(i, 9)); targets.push(el);
-      });
-    });
-    document.documentElement.classList.add("rv-on");
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-    targets.forEach(function (el) { io.observe(el); });
-    /* Never leave content hidden: reveal everything if the observer is slow */
-    setTimeout(function () { targets.forEach(function (el) { var r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) el.classList.add("in"); }); }, 1500);
-  })();
-
-  /* ---------- Init ---------- */
-  numify(document.querySelector("main"));
-  numify(document.querySelector("footer"));
-  onReduceChange();
-  updateRun(); setInterval(updateRun, 30000);
-  relayout();
-  showPanel(null); shownId = "overview";
-  panelBody.innerHTML = overviewHTML(); numify(panelBody);
-  markNav();
-  setPlaying(false);
+  });
+  out += '<circle cx="500" cy="500" r="466"/><circle cx="500" cy="500" r="474"/><circle cx="500" cy="500" r="40"/>';
+  svg.innerHTML = '<g fill="none" stroke="' + getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() + '" stroke-opacity="0.12" stroke-width="0.6" vector-effect="non-scaling-stroke">' + out + "</g>";
+  svg.querySelectorAll("path,circle").forEach(p => p.setAttribute("vector-effect", "non-scaling-stroke"));
 })();
 </script>
 </body>
