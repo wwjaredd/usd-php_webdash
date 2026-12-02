@@ -269,7 +269,12 @@ dd .term-card,li .term-card{font-size:.95rem}
 .art *{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .art text{stroke:none;fill:var(--ink);font:500 11px var(--f-mono)}
 .art .ink{fill:var(--ink)}
-.art .bin.full,.art .slot.full{fill:rgba(29,159,135,.35)}
+.art .bin.full,.art .slot.full,.art .wk.full{fill:rgba(29,159,135,.35)}
+.s1t{font-weight:700;font-size:14px}
+.wall.thin{stroke-width:1;stroke-dasharray:3 3}
+.art .calc{fill:var(--paper)}
+.art .calb{fill:var(--ink)}
+.art .calt{font:700 17px var(--f-mono);fill:var(--ink)}
 .art .bulb.lit{fill:var(--mint);stroke:var(--teal-deep)}
 .art .screen.lit{fill:rgba(48,217,186,.18)}
 .mx-stamp rect{fill:none;stroke-width:1.5}
@@ -432,7 +437,7 @@ dd .term-card,li .term-card{font-size:.95rem}
       </div>
     </header>
     <div class="grid">
-      <p class="mach-intro">Data enters the hopper at the top. The left chamber trains the models once; the right chamber runs every Monday and Thursday and reuses them. Press Play to send the coin through, or Step one station at a time. Click any station to read what happens there.</p>
+      <p class="mach-intro">Data enters at the top and passes through ingestion. The upper row trains the models once; the lower row runs every Monday and Thursday and reuses them. Press Play to send the coin through, or Step one station at a time. Click any station to read what happens there.</p>
       <div class="mach-ctrl" id="machCtrl" role="toolbar" aria-label="Machine controls">
         <button type="button" class="btn ctl" id="cPlay" aria-label="Play the animation">▶ Play</button>
         <button type="button" class="btn ctl" id="cBack" aria-label="Back one station">‹ Back</button>
@@ -442,7 +447,7 @@ dd .term-card,li .term-card{font-size:.95rem}
           <button type="button" class="btn ctl" id="cTrain" aria-pressed="true" aria-label="Start from the training run">Training run</button><button type="button" class="btn ctl" id="cWeek" aria-pressed="false" aria-label="Start from the weekly run">Weekly run</button>
         </span>
         <button type="button" class="btn ctl" id="cBad" aria-label="Drop a bad coin into the weekly run">Drop a bad coin</button>
-        <p class="readout" id="cRead" aria-live="polite">00 / 12 · Data sources</p>
+        <p class="readout" id="cRead" aria-live="polite">00 / 14 · Data Sources</p>
       </div>
       <div class="mach-wrap" id="machWrap">
         <div class="mach" id="mach"></div>
@@ -730,7 +735,10 @@ const TERMS = {
   coreset:  ["Core set / all-input set", "The 12-week input without oil prices (Models 0–4) and with oil prices (Models 5–6). Oil data arrives later, so the two sets can end on different weeks."],
   advance:  ["Made in advance", "A forecast created at least two days before its target week ends; only these count toward live accuracy."],
   eia:      ["EIA API", "The U.S. Energy Information Administration's data service, used to fetch WTI oil prices automatically."],
-  latency:  ["Latency", "How long one forecast takes to compute; here about 0.1 seconds per model."]
+  latency:  ["Latency", "How long one forecast takes to compute; here about 0.1 seconds per model."],
+  csv:      ["CSV export", "A plain-text copy of a Google Sheet, one row per line, that a program can download from a fixed link."],
+  secret:   ["GitHub secret", "An encrypted value stored in the repository's settings; the pipeline can use it, but it never appears in the code or the run logs."],
+  ma7:      ["MA7", "The 7-week moving average: the mean of the current weekly close and the six before it."]
 };
 const termify = s => s.replace(/\[\[(\w+)\|([^\]]+)\]\]/g, (m, k, t) => '<button type="button" class="term" data-term="' + k + '" aria-expanded="false">' + t + "</button>");
 
@@ -775,60 +783,67 @@ const termify = s => s.replace(/\[\[(\w+)\|([^\]]+)\]\]/g, (m, k, t) => '<button
 
 /* ===== Stations: names and explanations ===== */
 const STATIONS = [
-  { n:0, name:"Data sources",
-    what:"Four series enter the system. Daily USD/PHP reference rates and monthly Philippine inflation come from the Bangko Sentral ng Pilipinas, monthly U.S. inflation from Trading Economics, and daily WTI crude oil spot prices (Cushing, Oklahoma) from the U.S. Energy Information Administration. No free public API was available for the first three, so they are kept in Google Sheets and updated by hand; WTI is fetched automatically through the [[eia|EIA API]].",
+  { n:0, name:"Data Sources",
+    what:"Four series feed the system. Daily USD/PHP reference rates and monthly Philippine inflation come from the Bangko Sentral ng Pilipinas, monthly U.S. inflation from Trading Economics, and daily WTI crude oil spot prices (Cushing, Oklahoma) from the U.S. Energy Information Administration. The study period runs from October 2016 to August 2026, and new values keep arriving after it.",
     why:"The exchange rate is both the main input and the value being predicted; the other three are candidate signals whose usefulness the project tested instead of assuming.",
-    out:"Raw daily and monthly records from October 2016 onward." },
-  { n:1, name:"Clean & validate",
-    what:"The BSP sheet is published as a calendar (one block per year, days as rows, months as columns), so it is first unfolded into one row per day. Dates are standardized and values converted to numbers. Of 3,622 calendar days, 1,209 have no rate: 1,036 weekend days and 173 weekday holidays. These are removed, never filled in. The checks also look for duplicate dates, conflicting values and non-positive rates (none found). Both inflation series have all 119 months; two unpublished U.S. months at the end are set aside. WTI has 2,481 trading days with no gaps, including the real negative price of −$36.98 on 20 April 2020, which is kept because it happened.",
+    out:"Daily and monthly records from four providers." },
+  { n:1, name:"Data Ingestion",
+    what:"No free public API was available for the exchange rate and the two inflation series, so they were moved into Google Sheets and are read through each sheet's [[csv|CSV export]]; a team member adds new values by hand when they are released. WTI prices are requested automatically from the [[eia|EIA API]] v2, using an API key stored as a [[secret|GitHub secret]] rather than in the code. Both training and the weekly run read from these same two entry points.",
+    why:"One shared entry point means the model is trained and used on data from exactly the same sources.",
+    out:"Raw tables ready for profiling (training) or retrieval (weekly run)." },
+  { n:2, name:"Data Profiling and Preprocessing",
+    what:"The BSP sheet is published as a calendar (one block per year, days as rows, months as columns), so it is unfolded into one row per day. Dates are standardized and values converted to numbers. Of 3,622 calendar days, 1,209 have no rate (1,036 weekend days and 173 weekday holidays); these are removed, never filled in. The checks also look for duplicate dates, conflicting values and non-positive rates (none found). Both inflation series have all 119 months; two unpublished U.S. months at the end are set aside. WTI has 2,481 trading days with no gaps, including the real negative price of −$36.98 on 20 April 2020, which is kept because it happened.",
     why:"Filling missing days with guesses would invent prices that never existed and quietly bias the model.",
     out:"Clean daily and monthly tables (2,413 valid USD/PHP days)." },
-  { n:2, name:"Weekly close + MA7",
-    what:"Days are grouped into Monday-to-Sunday weeks and each week keeps its last available rate, its closing rate. WTI is treated the same way. Only complete weeks are kept. The 7-week moving average is the mean of the current close and the six before it, so the first six weeks have none. Each week receives the inflation value of the calendar month it ends in. The four series are joined week by week into one table, and the value to predict for each week is the following week's close.",
-    why:"The project forecasts one number per week, so every input must line up on the same weekly calendar. Note: matching inflation by calendar month means the training data may use a month's figure a few weeks before it was actually released; the weekly run avoids this.",
+  { n:3, name:"Data Integration and Storage",
+    what:"Days are grouped into Monday-to-Sunday weeks and each week keeps its last available rate, its closing rate; WTI is formatted the same way into weekly closes. Only complete weeks are kept. The [[ma7|7-week moving average (MA7)]] is the mean of the current close and the six before it, so the first six weeks have none. Each week receives the inflation value of the calendar month it ends in. The four series are joined week by week into one stored table, and the value to predict for each week is the following week's close.",
+    why:"The project forecasts one number per week, so every input must line up on the same weekly calendar. Note: matching inflation by calendar month means training may use a month's figure a few weeks before it was released; the weekly run avoids this.",
     out:"517 weeks × 7 columns, from the week ending 9 October 2016 to 30 August 2026." },
-  { n:3, name:"Split & scale",
-    what:"Each training example is a [[lookback|12-week window]] paired with the next week's close, giving 498 usable windows. They are [[chrono|split strictly by time]]: training targets from 12 February 2017 to 24 September 2023 (346), validation from 1 October 2023 to 2 March 2025 (75), and testing from 9 March 2025 to 23 August 2026 (77). Nothing is shuffled, and all seven models are judged on exactly the same weeks. Inputs and target are [[minmax|rescaled to 0–1]] with scalers fitted on the training period only.",
-    why:"Testing only on weeks that came later mimics real forecasting and prevents [[leakage|leakage]] from the future.",
-    out:"Scaled training, validation and test windows, plus two fitted scalers per model." },
-  { n:4, name:"Train & tune",
-    what:"Every model first trains with the same default design: one LSTM layer of 64 units, 20% dropout, the Adam optimizer at a learning rate of 0.001, up to 100 epochs with [[early|early stopping]] after 10 epochs without improvement. [[optuna|Optuna]] then runs 30 trials per model, searching 1–3 layers, 16–128 units, 0–50% dropout, learning rates from 0.0001 to 0.01, batch sizes of 16, 32 or 64, and Adam or RMSprop, keeping the [[hyper|settings]] with the lowest validation error. The best settings are retrained with [[seed|three seeds]] (42, 7, 123) and the run with the lowest validation error is kept.",
-    why:"Tuning gives every feature set a fair chance. It lowered test error for all six LSTMs, by 13% to 54%.",
-    out:"One tuned LSTM per feature set (Models 1–6); Model 0 needs no training." },
-  { n:5, name:"Evaluate",
-    what:"Each model forecasts the 77 unseen test weeks. Errors are measured in pesos (MAE, RMSE) and percent (MAPE), along with how often the predicted direction was right and how often the model beat Model 0. The [[dm|Diebold-Mariano test]] checks whether each difference from Model 0 is real (p below 0.05). [[shap|SHAP]] and [[lime|LIME]] show which inputs and which past weeks drove the predictions, [[residual|residual]] plots show where the models miss, and one forecast takes [[latency|about 0.1 seconds]].",
+  { n:4, name:"Model Development",
+    what:"Each example is a [[lookback|12-week window]] paired with the next week's close, giving 498 windows. They are [[chrono|split strictly by time]]: training targets from 12 February 2017 to 24 September 2023 (346), validation from 1 October 2023 to 2 March 2025 (75), and testing from 9 March 2025 to 23 August 2026 (77), with inputs [[minmax|scaled to 0–1]] using the training period only. Six [[lstm|LSTMs]], one per feature set, first train with a default design (one 64-unit layer, 20% dropout, Adam at 0.001, [[early|early stopping]]). [[optuna|Optuna]] then runs 30 trials per model over layers, units, dropout, learning rate, batch size and optimizer, and the best [[hyper|settings]] are retrained with [[seed|three seeds]], keeping the run with the lowest validation error.",
+    why:"Testing only on later weeks mimics real forecasting, and tuning gives every feature set a fair chance; it lowered test error for all six LSTMs by 13% to 54%.",
+    out:"Six tuned LSTMs (Models 1–6); Model 0, the [[naive|naive baseline]], needs no training." },
+  { n:5, name:"Model Evaluation",
+    what:"Every model forecasts the 77 unseen test weeks and is compared with the naive baseline, which repeats last week's close. Errors are measured in pesos (MAE, RMSE) and percent (MAPE), and the [[dm|Diebold-Mariano test]] checks whether each difference from the baseline is real (p below 0.05). Directional accuracy, the share of weeks each model beat the baseline, [[residual|residual]] plots, [[shap|SHAP]] and [[lime|LIME]] add detail on how and where the models miss.",
     why:"A model is only worth deploying if it is measured honestly against the simplest possible forecast.",
     out:"The scorecard behind dashboard pages B and C." },
-  { n:6, name:"Saved models",
-    what:"Each model is [[artifact|saved in its own folder]] under models/: model.keras (the trained network), scalers.pkl (its two training scalers) and config.json (its inputs, 12-week lookback, chosen settings and test results). Model 0 only needs its config. Before deployment, every saved file was reloaded and checked to reproduce the notebook's test error exactly.",
+  { n:6, name:"Saved Artifacts",
+    what:"Each model is [[artifact|saved in its own folder]] under models/: model.keras (the trained weights), scalers.pkl (its two training scalers) and config.json (inputs, 12-week lookback, chosen settings and test results). Model 0 only needs its config. Before deployment, every saved file was reloaded and checked to reproduce the notebook's test error exactly.",
     why:"The weekly run reuses these files as they are, so live forecasts come from exactly the models that were evaluated.",
-    out:"Seven model folders committed to the GitHub repository." },
-  { n:7, name:"Fetch latest data",
-    what:"GitHub Actions starts the pipeline every Monday and Thursday at 9:00 AM Philippine time (and on demand from the Actions tab). It reads the three Google Sheets and requests the last 26 weeks of WTI prices from the EIA API, using credentials stored as GitHub secrets.",
-    why:"No one has to run anything by hand; the Thursday run exists because the EIA publishes weekly oil prices on Wednesdays.",
+    out:"Seven model folders stored in the GitHub repository." },
+  { n:7, name:"Scheduled Trigger",
+    what:"[[actions|GitHub Actions]] starts the pipeline automatically every Monday and Thursday at 9:00 AM Philippine time, and it can also be started by hand from the repository's Actions tab. Each run starts on a fresh virtual machine with the repository code, the saved models and the secrets it needs.",
+    why:"No one has to run anything by hand. The Thursday run exists because the EIA publishes weekly oil prices on Wednesdays, so Models 5 and 6 can update within the same week.",
+    out:"A new pipeline run." },
+  { n:8, name:"Data Retrieval",
+    what:"The run reads the latest values from the three Google Sheets and requests the most recent 26 weeks of WTI prices from the EIA API.",
+    why:"Fetching a recent window, rather than the full history, keeps each run fast while leaving enough weeks to rebuild MA7 and the 12-week input.",
     out:"Fresh raw data for the recent window." },
-  { n:8, name:"Guards",
-    what:"Before any forecast is made, the run [[guard|checks its inputs]]. A week with no data on or after Friday is treated as unfinished and left out. Weekend-dated or non-numeric rates stop the run. If the latest inflation month is not published yet, the last published value is [[carried|reused for at most two months]]; beyond that, or if a month is blank inside the history, the run stops. Finally, there must be 12 consecutive Monday-to-Sunday weeks with valid numbers.",
-    why:"A stopped run publishes nothing, so the dashboard keeps showing the last valid results instead of a wrong forecast.",
-    out:"Validated data, or a stopped run with a clear error in the log." },
-  { n:9, name:"Build 12-week inputs",
-    what:"The latest complete week is the last Sunday on or before the run date. The run rebuilds weekly closes, MA7 and inflation exactly as in training, then takes the latest 12 weeks. It builds two versions: a [[coreset|core set]] without oil prices for Models 0–4, and an all-input set for Models 5–6. Because oil data arrives later, the all-input set can end one week earlier. An audit file records how many weeks the data is behind and which inflation months were carried forward.",
+  { n:9, name:"Validation",
+    what:"Before anything is calculated, the run [[guard|checks its inputs]]: missing fields, duplicate or weekend-dated entries, non-numeric or placeholder values, blank months inside the inflation history, and inflation that is more than two months out of date. If any check fails, the run stops with a clear message in the log.",
+    why:"A stopped run publishes nothing, so the dashboard keeps showing the last valid results instead of a wrong forecast. This is where the bad coin is rejected.",
+    out:"Validated data, or a stopped run." },
+  { n:10, name:"Data Preprocessing",
+    what:"The run applies the same cleaning rules used in training, groups days into Monday-to-Sunday weekly closes, recomputes MA7, and matches inflation to each week. A week with no data on or after Friday is treated as unfinished and left out. If the latest inflation month has not been published yet, the last published value is [[carried|carried forward]] for at most two months.",
+    why:"Inputs must be built exactly as in training, or the saved models would be reading numbers they were never taught.",
+    out:"Up-to-date weekly table." },
+  { n:11, name:"Input Preparation",
+    what:"The run takes the latest 12 complete weeks and checks that they are consecutive Monday-to-Sunday weeks with valid numbers. It builds two versions: a [[coreset|core set]] without oil prices for Models 0–4, and an all-input set with WTI for Models 5–6. Because oil data arrives later, the all-input set can end one week earlier. An audit file records how many weeks the data is behind and which inflation months were carried forward.",
     why:"Models that do not use oil prices are never held back waiting for oil data.",
     out:"Two 12-week input tables plus an audit file." },
-  { n:10, name:"Predict",
+  { n:12, name:"Forecasting",
     what:"Each saved model loads with its own scalers. The inputs are scaled with the training scalers (never refitted), the model predicts next week's close, and the result is converted back to pesos. Model 0 simply repeats the latest close. Nothing is retrained.",
     why:"Reusing the evaluated models keeps live forecasts comparable with the test results.",
     out:"Seven forecasts for the coming week." },
-  { n:11, name:"Publish",
-    what:"Forecasts are added to the Google Sheet without erasing forecasts made earlier, and each one is marked “[[advance|made in advance]]” if the run happened at least two days before the forecast week ended. The run then rebuilds the dashboard tabs: Actuals, Latest, Evaluation (forecasts paired with actual rates once they are known), Forecast_View, Forecast_Trend, Metrics (backtest and live accuracy) and Run_Log (date, data cut-off, weeks behind and carried-forward months).",
+  { n:13, name:"Publishing",
+    what:"Forecasts are added to the Google Sheet without erasing earlier ones, and each is marked “[[advance|made in advance]]” if the run happened at least two days before the forecast week ended. The run then rebuilds the dashboard tabs: Actuals, Latest, Evaluation (forecasts paired with actual rates once known), Forecast_View, Forecast_Trend, Metrics (backtest and live accuracy) and Run_Log (date, data cut-off, weeks behind and carried-forward months).",
     why:"Every forecast is kept and later scored against reality, which is how the live record builds up.",
     out:"An updated Google Sheet." },
-  { n:12, name:"Dashboard",
-    what:"Looker Studio reads the Google Sheet and refreshes its three pages: the forecast, model accuracy, and how the models were tested.",
+  { n:14, name:"Data Consumption",
+    what:"Looker Studio reads the Google Sheet and refreshes its three pages: the latest forecast, model accuracy, and how the models were tested. This GitHub-hosted site explains the system and teaches visitors how to read the dashboard.",
     why:"Anyone can see the latest forecast and how much to trust it without opening any code.",
-    out:"The live dashboard (click the screen to open it)." }
+    out:"The live dashboard and this guide site." }
 ];
-const BOX_LABEL = { 12:"Looker Studio ↗" };
 
 function stationBody(s){
   return '<dl class="parts"><div><dt>What happens</dt><dd>' + termify(s.what) + '</dd></div><div><dt>Why it matters</dt><dd>' + termify(s.why) +
@@ -840,66 +855,68 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
 /* ===== The coin machine ===== */
 (function machine(){
   const host = document.getElementById("mach"); if (!host) return;
-  const sec = document.getElementById("machine"), wrap = document.getElementById("machWrap"), ctrl = document.getElementById("machCtrl");
-  const call = document.getElementById("stCall"), leader = document.getElementById("leaderLine");
+  const sec = document.getElementById("machine"), call = document.getElementById("stCall");
   const $ = id => document.getElementById(id);
   const bPlay = $("cPlay"), bBack = $("cBack"), bStep = $("cStep"), bRestart = $("cRestart"), bTrain = $("cTrain"), bWeek = $("cWeek"), bBad = $("cBad"), readout = $("cRead");
-  const C = { ink:tok("--ink"), teal:tok("--teal"), paper:tok("--paper"), brass:tok("--brass"), hi:tok("--brass-hi"), rim:tok("--brass-rim") };
-  const NS = "http://www.w3.org/2000/svg";
+  const C = { ink:tok("--ink"), paper:tok("--paper"), brass:tok("--brass"), hi:tok("--brass-hi"), rim:tok("--brass-rim"), tealDeep:tok("--teal-deep") };
+  const NS = "http://www.w3.org/2000/svg", LAST = 14;
   const pad = n => String(n).padStart(2, "0");
-  const SLOT_LABELS = [["USD/PHP daily", "(BSP)"], ["PH inflation", "(BSP)"], ["US inflation", "(Trading Economics)"], ["WTI oil price", "(EIA API)"]];
+  const SLOT_LABELS = [["Daily Historical Exchange", "Rate Data (BSP)"], ["Monthly Philippine", "Inflation Rates (BSP)"],
+                       ["Monthly U.S. Inflation Rates", "(Trading Economics)"], ["Daily WTI Spot Crude", "Oil Prices (EIA)"]];
+  const COMPS = [{ t:"Google Sheets, CSV Exports", s:"USD/PHP, PH & US inflation · added by hand when released", ss:"USD/PHP, PH & US inflation · by hand" },
+                 { t:"EIA API v2", s:"WTI · API key stored as a GitHub secret", ss:"WTI · key kept as a GitHub secret" }];
 
-  /* ---------- Layouts: two straight rows (wide) or two columns (narrow) ---------- */
+  /* ---------- Layouts ---------- */
   function layoutWide(){
-    const cxs = [210, 388, 566, 744, 922, 1100], top1 = 190, top2 = 430, bw = 160, bh = 150;
     const box = {};
-    cxs.forEach((cx, i) => { box[i + 1] = { x:cx - bw / 2, y:top1, w:bw, h:bh, cx, cy:top1 + 70 }; box[i + 7] = { x:cx - bw / 2, y:top2, w:bw, h:bh, cx, cy:top2 + 70 }; });
+    box[1] = { x:70, y:136, w:1260, h:120, cx:700, cy:192 };
+    for (let i = 0; i < 5; i++){ const x = 130 + i * 248; box[i + 2] = { x, y:300, w:228, h:150, cx:x + 114, cy:370, row:1 }; }
+    for (let j = 0; j < 8; j++){ const x = 130 + j * 154; box[j + 7] = { x, y:520, w:142, h:150, cx:x + 71, cy:590, row:2 }; }
     return {
-      mode:"wide", dir:"h", W:1200, H:684, r:14, box,
-      art:n => ({ x:box[n].cx, y:box[n].y + 38, s:.72 }),
-      label:n => ({ x:box[n].cx, y:box[n].y + 112, anchor:"middle", max:15, hint:box[n].y + 143 }),
-      frame:{ x:8, y:8, w:1184, h:668 },
-      hopper:{ x:24, y:22, w:1152, h:106, title:[44, 52], lamp:[1160, 38],
-               slots:[330, 550, 770, 990].map((x, i) => ({ x, y:45, lab:SLOT_LABELS[i], ly:78, sy:110, auto:i === 3 })) },
-      inA:[96, 118], inB:[44, 118],
-      pipeA:[[96, 128], [96, 260], [130, 260]], pipeB:[[44, 128], [44, 500], [130, 500]],
-      row1:[[130, 260], [1100, 260]], row2:[[130, 500], [1100, 500]],
-      back1:[120, 260],
-      titles:[{ x:140, y:177, t:"TRAINING", s:"Google Colab · run once" }, { x:140, y:418, t:"WEEKLY RUN", s:"GitHub Actions · Mon & Thu 09:00" }],
-      pneu:[[1100, 340], [1100, 372], [744, 372], [744, 430]], cartPark:[744, 412], cartIn:[[744, 444], [690, 447]],
-      pneuLab:{ x:922, y:398, anchor:"middle" }, pneuRing:[1100, 340],
-      branch:[[388, 580], [388, 614]], branchRing:[388, 580],
-      tray:{ x:328, y:614, w:120, h:36 }, trayLab:{ x:462, y:628, anchor:"start", lines:["REJECTED", "run stops, nothing published"] },
-      reject:[[388, 580], [388, 614], [388, 632]],
-      dlink:{ x:1100, y:606, anchor:"middle" },
-      cal:{ x:66, y:426, w:54, h:50 }
+      mode:"wide", dir:"h", W:1400, H:800, r:14, box,
+      art:n => ({ x:box[n].cx, y:box[n].y + 38, s:n === 7 ? .8 : box[n].row === 2 ? .58 : .72 }),
+      label:n => ({ x:box[n].cx, y:box[n].y + 112, anchor:"middle", max:box[n].row === 2 ? 11 : 20, hint:box[n].y + 143, small:box[n].row === 2 }),
+      frame:{ x:8, y:8, w:1384, h:784 },
+      hopper:{ x:24, y:22, w:1352, h:100, title:[44, 50], lamp:[1360, 36], lfs:13.5,
+               slots:[330, 600, 870, 1140].map((x, i) => ({ x, y:40, lab:SLOT_LABELS[i], ly:72, sy:104, auto:i === 3 })) },
+      outlet:[700, 112],
+      pipes:[[[700, 122], [700, 136]], [[70, 192], [46, 192], [46, 370], [130, 370]], [[1330, 192], [1372, 192], [1372, 770], [299, 770], [299, 670]],
+             [[130, 370], [1236, 370]], [[201, 590], [1279, 590]], [[509, 670], [509, 702]]],
+      drop1:[[700, 192]], toS2:[[46, 192], [46, 370], [130, 370]], toS8:[[1330, 192], [1372, 192], [1372, 770], [299, 770], [299, 590]],
+      reject:[[509, 670], [509, 702], [509, 720]],
+      s1:{ anchor:"middle", label:[86, 234], hint:[86, 250], div:700, comps:[{ x:385, y:154, sy:169 }, { x:1015, y:154, sy:169 }], valves:[[385, 232], [1015, 232]], vs:.55 },
+      s8in:{ x:299 },
+      titles:[{ x:140, y:288, t:"MODEL TRAINING", s:"Google Colab · run once" }, { x:140, y:508, t:"WEEKLY FORECASTING", s:"GitHub Actions · Mon & Thu 9:00 AM PHT" }],
+      pneu:[[1236, 450], [1236, 472], [971, 472], [971, 520]], cartPark:[971, 504], cartIn:[[971, 536], [922, 534]],
+      pneuLab:{ x:1104, y:494, anchor:"middle" }, pneuRing:[1236, 450], branchRing:[509, 670],
+      tray:{ x:449, y:702, w:120, h:36 }, trayLab:{ x:582, y:716, anchor:"start", lines:["REJECTED", "run stops, nothing published"] },
+      links:{ x:1350, y:692, anchor:"end" }
     };
   }
   function layoutStack(){
-    const tx = 92, bw = 340, bh = 120;
-    const tops1 = [262, 408, 554, 700, 846, 992], tops2 = [1240, 1386, 1596, 1742, 1888, 2034];
-    const box = {};
-    tops1.forEach((t, i) => box[i + 1] = { x:40, y:t, w:bw, h:bh, cx:tx, cy:t + 60 });
-    tops2.forEach((t, i) => box[i + 7] = { x:40, y:t, w:bw, h:bh, cx:tx, cy:t + 60 });
+    const tx = 92, box = {};
+    box[1] = { x:40, y:256, w:380, h:170, cx:tx, cy:340 };
+    [470, 616, 762, 908, 1054].forEach((t, i) => box[i + 2] = { x:40, y:t, w:380, h:120, cx:tx, cy:t + 60 });
+    [1240, 1386, 1532, 1742, 1888, 2034, 2180, 2326].forEach((t, j) => box[j + 7] = { x:40, y:t, w:380, h:120, cx:tx, cy:t + 60 });
     return {
-      mode:"stack", dir:"v", W:460, H:2214, r:14, box,
-      art:n => ({ x:262, y:box[n].y + 42, s:.8 }),
-      label:n => ({ x:130, y:box[n].y + 88, anchor:"start", max:40, hint:box[n].y + 108 }),
-      frame:{ x:8, y:8, w:444, h:2198 },
-      hopper:{ x:24, y:22, w:412, h:190, title:[44, 50], lamp:[420, 38],
-               slots:[[140, 72], [320, 72], [140, 146], [320, 146]].map(([x, y], i) => ({ x, y, lab:SLOT_LABELS[i], ly:y + 22, sy:y + 42, auto:i === 3 })) },
-      inA:[92, 204], inB:[420, 204],
-      pipeA:[[92, 212], [92, 262]], pipeB:[[420, 212], [420, 1222], [92, 1222], [92, 1240]],
-      row1:[[92, 262], [92, 1052]], row2:[[92, 1240], [92, 2094]],
-      back1:[92, 232],
-      titles:[{ x:130, y:236, t:"TRAINING", s:"Google Colab · run once", two:true }, { x:130, y:1172, t:"WEEKLY RUN", s:"GitHub Actions · Mon & Thu 09:00", two:true }],
-      pneu:[[40, 1082], [20, 1082], [20, 1802], [40, 1802]], cartPark:[20, 1786], cartIn:[[20, 1802], [44, 1802], [60, 1774]],
-      pneuLab:{ x:48, y:1134, anchor:"start" }, pneuRing:[40, 1082],
-      branch:[[300, 1506], [300, 1542]], branchRing:[300, 1506],
-      tray:{ x:240, y:1542, w:120, h:34 }, trayLab:{ x:130, y:1552, anchor:"start", lines:["REJECTED", "run stops,", "nothing published"] },
-      reject:[[300, 1446], [300, 1506], [300, 1542], [300, 1560]],
-      dlink:{ x:130, y:2184, anchor:"start" },
-      cal:{ x:34, y:1148, w:54, h:50 }
+      mode:"stack", dir:"v", W:480, H:2520, r:14, box,
+      art:n => ({ x:300, y:box[n].y + (n === 8 ? 28 : 42), s:.8 }),
+      label:n => ({ x:130, y:box[n].y + (n === 8 ? 100 : 78), anchor:"start", max:20, lh:21, hint:box[n].y + 114 }),
+      frame:{ x:8, y:8, w:464, h:2504 },
+      hopper:{ x:24, y:22, w:432, h:214, title:[44, 50], lamp:[440, 36], lfs:12.5,
+               slots:[[150, 80], [340, 80], [150, 166], [340, 166]].map(([x, y], i) => ({ x, y, lab:SLOT_LABELS[i], ly:y + 22, sy:y + 50, auto:i === 3 })) },
+      outlet:[92, 226],
+      pipes:[[[92, 236], [92, 256]], [[92, 426], [92, 470]], [[420, 400], [448, 400], [448, 1446], [420, 1446]],
+             [[92, 470], [92, 1114]], [[92, 1300], [92, 2386]], [[300, 1652], [300, 1686]]],
+      drop1:[[92, 340]], toS2:[[92, 426], [92, 470]], toS8:[[92, 400], [420, 400], [448, 400], [448, 1446], [420, 1446]],
+      reject:[[300, 1592], [300, 1652], [300, 1686], [300, 1704]],
+      s1:{ anchor:"start", label:[130, 280], hint:[130, 380], dataY:400, comps:[{ x:130, y:304, sy:319 }, { x:130, y:344, sy:359 }], valves:[[400, 299], [400, 340]], vs:.5, short:true },
+      s8in:{ y:1446 },
+      titles:[{ x:130, y:446, t:"MODEL TRAINING", s:"Google Colab · run once", two:true }, { x:130, y:1204, t:"WEEKLY FORECASTING", s:"GitHub Actions · Mon & Thu 9:00 AM PHT", two:true }],
+      pneu:[[40, 1114], [20, 1114], [20, 2094], [40, 2094]], cartPark:[20, 2080], cartIn:[[20, 2094], [44, 2094], [60, 2070]],
+      pneuLab:{ x:48, y:1196, anchor:"start" }, pneuRing:[40, 1114], branchRing:[300, 1652],
+      tray:{ x:240, y:1686, w:120, h:34 }, trayLab:{ x:130, y:1698, anchor:"start", lines:["REJECTED", "run stops,", "nothing published"] },
+      links:{ x:130, y:2472, anchor:"start" }
     };
   }
 
@@ -923,105 +940,127 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     const t = auto ? "AUTOMATIC" : "MANUAL", w = auto ? 76 : 54;
     return '<g class="mx-stamp ' + (auto ? "auto" : "man") + '" transform="translate(' + x + " " + y + ') rotate(-2)"><rect x="' + (-w / 2) + '" y="-8" width="' + w + '" height="16"/><text x="0" y="3.6" text-anchor="middle">' + t + "</text></g>";
   }
+  const VALVE = '<path d="M-26 0 H-12 M12 0 H26"/><circle r="12"/><g class="vh"><path d="M0 -12 V12 M-12 0 H12"/></g><circle class="ink" r="3"/>';
   const ART = {
-    1:'<path d="M-36 -20 H36 L18 8 H-18 Z"/><path d="M-30 -11 H30 M-24 -2 H24 M-24 -20 L-14 8 M-8 -20 L-4 8 M8 -20 L4 8 M24 -20 L14 8"/><path d="M-6 8 V18 H6 V8"/>',
-    2:'<rect x="-40" y="10" width="80" height="8"/><rect x="-38" y="-30" width="76" height="6"/><path d="M-30 -24 V10 M30 -24 V10"/><g class="ram"><rect x="-15" y="-22" width="30" height="20"/><text x="0" y="-8" text-anchor="middle">MA7</text></g>',
-    3:'<path class="bin" d="M-54 -14 V14 H-24 V-14"/><path class="bin" d="M-15 -14 V14 H15 V-14"/><path class="bin" d="M24 -14 V14 H54 V-14"/><text x="-39" y="8" text-anchor="middle">346</text><text x="0" y="8" text-anchor="middle">75</text><text x="39" y="8" text-anchor="middle">77</text>',
-    4:'<g transform="translate(-14 2)"><path class="g1" d="' + gear(18, 9) + '"/><circle r="4"/></g><g transform="translate(19 -8)"><path class="g2" d="' + gear(12, 6) + '"/><circle r="3"/></g>',
+    2:'<path d="M-36 -20 H36 L18 8 H-18 Z"/><path d="M-30 -11 H30 M-24 -2 H24 M-24 -20 L-14 8 M-8 -20 L-4 8 M8 -20 L4 8 M24 -20 L14 8"/><path d="M-6 8 V18 H6 V8"/>',
+    3:'<rect x="-40" y="10" width="80" height="8"/><rect x="-38" y="-30" width="76" height="6"/><path d="M-30 -24 V10 M30 -24 V10"/><g class="ram"><rect x="-15" y="-22" width="30" height="20"/><text x="0" y="-8" text-anchor="middle">MA7</text></g>',
+    4:'<g transform="translate(-34 2)"><path class="g1" d="' + gear(17, 9) + '"/><circle r="4"/></g><g transform="translate(-6 -10)"><path class="g2" d="' + gear(11, 6) + '"/><circle r="3"/></g>' +
+      '<rect x="14" y="-18" width="42" height="24"/>' + [0, 1, 2, 3, 4, 5].map(i => '<rect class="wk" x="' + (17 + i * 6.4).toFixed(1) + '" y="-15" width="4.4" height="18"/>').join("") + '<text x="35" y="20" text-anchor="middle">12-week</text>',
     5:'<path d="M-28 14 A28 28 0 0 1 28 14"/><path d="M-22 1 L-18 4 M-11 -9 L-9 -5 M0 -13 V-9 M11 -9 L9 -5 M22 1 L18 4"/><line class="needle" x1="0" y1="14" x2="0" y2="-10" transform="rotate(-60 0 14)"/><circle class="ink" cx="0" cy="14" r="3"/>',
     6:'<rect x="-42" y="-24" width="84" height="44"/><rect class="drawer" x="-34" y="-6" width="68" height="20"/><text x="0" y="-11" text-anchor="middle">models/</text><path d="M-8 6 H8"/>',
-    7:'<path class="fillp" d="M-30 -16 H30 L8 4 H-8 Z"/><path d="M-38 -22 H38 L8 6 V18 H-8 V6 Z"/>',
-    8:'<rect x="-32" y="-22" width="64" height="40"/><circle cx="0" cy="-5" r="10"/><line class="gate" x1="-24" y1="13" x2="24" y2="13"/>',
-    9:(function(){ let s = ""; for (let i = 0; i < 12; i++) s += '<rect class="slot" x="' + (-56 + i * 9.5).toFixed(1) + '" y="-22" width="7" height="22"/>'; return s + '<rect class="slot lane" x="-56" y="6" width="112" height="10"/><text x="0" y="28" text-anchor="middle">+ WTI</text>'; })(),
-    10:'<path d="M-6 18 H26"/><circle cx="10" cy="14" r="4"/><g class="arm"><line x1="10" y1="14" x2="-20" y2="-16"/><circle class="ink" cx="-20" cy="-16" r="5"/></g><circle class="bulb" cx="34" cy="-12" r="8"/><path d="M34 -24 V-28 M44 -18 L47 -21 M24 -18 L21 -21"/>',
-    11:'<rect x="-26" y="-24" width="52" height="14"/><rect x="-38" y="-10" width="76" height="26"/><path d="M-26 16 H26"/><circle class="ink" cx="28" cy="-2" r="2.5"/>',
-    12:'<rect class="screen" x="-50" y="-26" width="100" height="50"/><path d="M-10 24 L-14 32 H14 L10 24"/><g class="bars"><path d="M-40 14 V4 M-30 14 V-2 M-20 14 V6 M-10 14 V-8 M0 14 V0"/></g><text x="24" y="-10" text-anchor="middle">DASHBOARD</text><path d="M8 0 H40 M8 8 H34"/>'
+    7:'<rect class="calc" x="-28" y="-26" width="56" height="48"/><rect class="calb" x="-28" y="-26" width="56" height="12"/><text class="calt" x="0" y="13" text-anchor="middle">MON</text>',
+    8:'<path class="fillp" d="M-30 -16 H30 L8 4 H-8 Z"/><path d="M-38 -22 H38 L8 6 V18 H-8 V6 Z"/>',
+    9:'<rect x="-32" y="-22" width="64" height="40"/><circle cx="0" cy="-5" r="10"/><line class="gate" x1="-24" y1="13" x2="24" y2="13"/>',
+    10:'<rect x="-30" y="12" width="60" height="7"/><rect x="-28" y="-26" width="56" height="5"/><path d="M-22 -21 V12 M22 -21 V12"/><g class="ram"><rect x="-12" y="-19" width="24" height="16"/></g>',
+    11:(function(){ let s = ""; for (let i = 0; i < 12; i++) s += '<rect class="slot" x="' + (-56 + i * 9.5).toFixed(1) + '" y="-22" width="7" height="22"/>'; return s + '<rect class="slot lane" x="-56" y="6" width="112" height="10"/><text x="0" y="28" text-anchor="middle">+ WTI</text>'; })(),
+    12:'<path d="M-6 18 H26"/><circle cx="10" cy="14" r="4"/><g class="arm"><line x1="10" y1="14" x2="-20" y2="-16"/><circle class="ink" cx="-20" cy="-16" r="5"/></g><circle class="bulb" cx="34" cy="-12" r="8"/><path d="M34 -24 V-28 M44 -18 L47 -21 M24 -18 L21 -21"/>',
+    13:'<rect x="-26" y="-24" width="52" height="14"/><rect x="-38" y="-10" width="76" height="26"/><path d="M-26 16 H26"/><circle class="ink" cx="28" cy="-2" r="2.5"/>',
+    14:'<rect class="screen" x="-50" y="-26" width="100" height="50"/><path d="M-10 24 L-14 32 H14 L10 24"/><g class="bars"><path d="M-40 14 V4 M-30 14 V-2 M-20 14 V6 M-10 14 V-8 M0 14 V0"/></g><text x="24" y="-10" text-anchor="middle">DASHBOARD</text><path d="M8 0 H40 M8 8 H34"/>'
   };
   function nameLines(name, max){
     if (name.length <= max) return [name];
     const cut = name.lastIndexOf(" ", max); return cut > 0 ? [name.slice(0, cut), name.slice(cut + 1)] : [name];
   }
-  function tubePair(P, w, cls){ return '<path class="' + cls + '-out" stroke-width="' + (w + 3) + '" d="' + rpath(P, 16) + '"/><path class="' + cls + '-in" stroke-width="' + w + '" d="' + rpath(P, 16) + '"/>'; }
+  const ell = (x, y, horiz, T) => horiz ? '<ellipse class="ring" cx="' + x + '" cy="' + y + '" rx="' + (T / 2 + 3) + '" ry="4"/>' : '<ellipse class="ring" cx="' + x + '" cy="' + y + '" rx="4" ry="' + (T / 2 + 3) + '"/>';
+  function hBand(x0, x1, y, T){ return '<rect class="band" x="' + x0 + '" y="' + (y - T / 2) + '" width="' + (x1 - x0) + '" height="' + T + '"/><path class="wall" d="M' + x0 + " " + (y - T / 2) + " H" + x1 + " M" + x0 + " " + (y + T / 2) + " H" + x1 + '"/>'; }
+  function vBand(x, y0, y1, T){ return '<rect class="band" x="' + (x - T / 2) + '" y="' + y0 + '" width="' + T + '" height="' + (y1 - y0) + '"/><path class="wall" d="M' + (x - T / 2) + " " + y0 + " V" + y1 + " M" + (x + T / 2) + " " + y0 + " V" + y1 + '"/>'; }
+  const stnOpen = (n, name) => '<g class="stn" data-n="' + n + '" tabindex="0" role="button" aria-controls="stCall" aria-expanded="false" aria-label="Station ' + n + ": " + esc(name) + ', open explanation">';
 
   function draw(L){
-    let s = '<svg viewBox="0 0 ' + L.W + " " + L.H + '" role="group" aria-label="The forecasting pipeline drawn as a coin machine: a data-sources hopper above a training row (stations 1 to 6, run once in Google Colab) and a weekly-run row (stations 7 to 12, GitHub Actions every Monday and Thursday). A pipe runs through every station. Select a station to read its explanation.">';
+    const T = 2 * L.r + 6, H = L.hopper, F = L.frame;
+    let s = '<svg viewBox="0 0 ' + L.W + " " + L.H + '" role="group" aria-label="The forecasting pipeline drawn as a coin machine: Data Sources and Data Ingestion at the top, the Model Training row (stations 2 to 6, run once in Google Colab), the Weekly Forecasting row (stations 7 to 13, GitHub Actions every Monday and Thursday) and Data Consumption at the end. Select a station to read its explanation.">';
     s += '<defs><g id="coinG"><circle r="' + L.r + '" fill="' + C.brass + '" stroke="' + C.rim + '" stroke-width="1.6"/>';
     for (let i = 0; i < 34; i++){ const a = i / 34 * Math.PI * 2; s += '<line x1="' + ((L.r - 2.8) * Math.cos(a)).toFixed(2) + '" y1="' + ((L.r - 2.8) * Math.sin(a)).toFixed(2) + '" x2="' + ((L.r - .7) * Math.cos(a)).toFixed(2) + '" y2="' + ((L.r - .7) * Math.sin(a)).toFixed(2) + '" stroke="' + C.rim + '" stroke-width=".8"/>'; }
     s += '<circle r="' + (L.r - 3.8) + '" fill="none" stroke="' + C.rim + '" stroke-width=".7"/><path d="M' + (-(L.r - 5)) + ' -2 A' + (L.r - 5) + " " + (L.r - 5) + ' 0 0 1 2 ' + (-(L.r - 5)) + '" fill="none" stroke="' + C.hi + '" stroke-width="1.6"/>';
     s += '<text y="5.5" text-anchor="middle" font-size="15" font-weight="700" fill="' + C.rim + '" style="font-family:var(--f-text)">₱</text></g>';
     s += '<g id="coinBad"><circle r="' + L.r + '" fill="#A39A8A" stroke="#6E6656" stroke-width="1.6"/><circle r="' + (L.r - 3.5) + '" fill="none" stroke="#6E6656" stroke-width=".7"/><text y="3.6" text-anchor="middle" font-size="10" font-weight="700" fill="#4E4738" style="font-family:var(--f-mono)">A52</text></g>';
-    s += '<g id="cartG"><rect x="-11" y="-8" width="22" height="16" rx="2" fill="' + C.paper + '" stroke="' + tok("--teal-deep") + '" stroke-width="1.6"/><path d="M-5 -8 V8 M0 -8 V8 M5 -8 V8" stroke="' + tok("--teal-deep") + '" stroke-width="1"/></g></defs>';
+    s += '<g id="cartG"><rect x="-11" y="-8" width="22" height="16" rx="2" fill="' + C.paper + '" stroke="' + C.tealDeep + '" stroke-width="1.6"/><path d="M-5 -8 V8 M0 -8 V8 M5 -8 V8" stroke="' + C.tealDeep + '" stroke-width="1"/></g></defs>';
 
-    const F = L.frame;
     s += '<rect class="mx-body" x="' + F.x + '" y="' + F.y + '" width="' + F.w + '" height="' + F.h + '"/>';
     [[F.x + 8, F.y + 8], [F.x + F.w - 8, F.y + 8], [F.x + 8, F.y + F.h - 8], [F.x + F.w - 8, F.y + F.h - 8]].forEach(([x, y]) => s += '<circle class="mx-rivet" cx="' + x + '" cy="' + y + '" r="2"/>');
-
-    /* pipes (tubes): outline then hollow */
-    const T = 2 * L.r + 6;
-    [L.pipeA, L.pipeB, L.row1, L.row2, L.branch].forEach(P => s += '<path class="tube-out" stroke-width="' + (T + 3) + '" d="' + rpath(P, 16) + '"/>');
-    [L.pipeA, L.pipeB, L.row1, L.row2, L.branch].forEach(P => s += '<path class="tube-in" stroke-width="' + T + '" d="' + rpath(P, 16) + '"/>');
-    s += tubePair(L.pneu, 15, "pneu");
-
-    /* titles */
+    L.pipes.forEach(P => s += '<path class="tube-out" stroke-width="' + (T + 3) + '" d="' + rpath(P, 16) + '"/>');
+    L.pipes.forEach(P => s += '<path class="tube-in" stroke-width="' + T + '" d="' + rpath(P, 16) + '"/>');
+    s += '<path class="pneu-out" stroke-width="18" d="' + rpath(L.pneu, 14) + '"/><path class="pneu-in" stroke-width="15" d="' + rpath(L.pneu, 14) + '"/>';
     L.titles.forEach(t => {
       if (t.two) s += '<text class="mx-title" x="' + t.x + '" y="' + t.y + '">' + t.t + '</text><text class="mx-sub" x="' + t.x + '" y="' + (t.y + 17) + '">' + t.s + "</text>";
       else s += '<text x="' + t.x + '" y="' + t.y + '"><tspan class="mx-title">' + t.t + '</tspan><tspan class="mx-sub" dx="8">· ' + t.s + "</tspan></text>";
     });
 
-    /* hopper = station 0 */
-    const H = L.hopper;
-    s += '<g class="stn" data-n="0" tabindex="0" role="button" aria-controls="stCall" aria-expanded="false" aria-label="Station 0: Data sources, open explanation">';
+    /* 0 · Data Sources (hopper) */
+    s += stnOpen(0, "Data Sources");
     s += '<rect class="stn-box" x="' + H.x + '" y="' + H.y + '" width="' + H.w + '" height="' + H.h + '" rx="2"/>';
-    s += '<text class="stn-lab" x="' + H.title[0] + '" y="' + H.title[1] + '"><tspan class="no">0</tspan> · DATA SOURCES</text>';
+    s += '<text class="stn-lab" x="' + H.title[0] + '" y="' + H.title[1] + '"><tspan class="no">0</tspan> · Data Sources</text>';
     s += '<text class="hint" x="' + H.title[0] + '" y="' + (H.title[1] + 18) + '">Click to read</text>';
     s += '<circle class="lamp" cx="' + H.lamp[0] + '" cy="' + H.lamp[1] + '" r="5"/>';
     H.slots.forEach(sl => {
       s += '<rect x="' + (sl.x - 17) + '" y="' + (sl.y - 10) + '" width="34" height="20" fill="none" stroke="' + C.ink + '" stroke-width="1.5"/>';
-      s += '<text class="stn-lab" x="' + sl.x + '" y="' + sl.ly + '" text-anchor="middle" style="font-size:14px">' + esc(sl.lab[0]) + "</text>";
-      s += '<text class="mx-small" x="' + sl.x + '" y="' + (sl.ly + 15) + '" text-anchor="middle" style="font-size:13px">' + esc(sl.lab[1]) + "</text>";
+      s += '<text class="stn-lab" x="' + sl.x + '" y="' + sl.ly + '" text-anchor="middle" style="font-size:' + H.lfs + 'px">' + esc(sl.lab[0]) + "</text>";
+      s += '<text class="stn-lab" x="' + sl.x + '" y="' + (sl.ly + 15) + '" text-anchor="middle" style="font-size:' + H.lfs + 'px">' + esc(sl.lab[1]) + "</text>";
       s += stamp(sl.x, sl.sy, sl.auto);
     });
     s += "</g>";
 
-    /* stations 1–12: the tube crosses each box through its middle */
-    for (let n = 1; n <= 12; n++){
+    /* 1 · Data Ingestion: wide box, two compartments, tube straight through */
+    const b1 = L.box[1], S1 = L.s1;
+    s += stnOpen(1, "Data Ingestion");
+    s += '<rect class="stn-box" x="' + b1.x + '" y="' + b1.y + '" width="' + b1.w + '" height="' + b1.h + '" rx="2"/>';
+    if (L.dir === "h"){
+      s += hBand(b1.x, b1.x + b1.w, b1.cy, T);
+      s += '<path class="wall thin" d="M' + S1.div + " " + b1.y + " V" + (b1.cy - T / 2) + " M" + S1.div + " " + (b1.cy + T / 2) + " V" + (b1.y + b1.h) + '"/>';
+      s += ell(b1.cx, b1.y, true, T) + ell(b1.x, b1.cy, false, T) + ell(b1.x + b1.w, b1.cy, false, T);
+    } else {
+      s += vBand(b1.cx, b1.y, b1.y + b1.h, T) + hBand(b1.cx + T / 2, b1.x + b1.w, S1.dataY, T);
+      s += ell(b1.cx, b1.y, true, T) + ell(b1.cx, b1.y + b1.h, true, T) + ell(b1.x + b1.w, S1.dataY, false, T);
+    }
+    COMPS.forEach((c, i) => {
+      const p = S1.comps[i];
+      s += '<text class="s1t" x="' + p.x + '" y="' + p.y + '" text-anchor="' + S1.anchor + '">' + esc(c.t) + "</text>";
+      s += '<text class="mx-small" x="' + p.x + '" y="' + p.sy + '" text-anchor="' + S1.anchor + '">' + esc(S1.short ? c.ss : c.s) + "</text>";
+    });
+    S1.valves.forEach(([x, y]) => s += '<g class="art art-1" transform="translate(' + x + " " + y + ") scale(" + S1.vs + ')"><g class="inner">' + VALVE + "</g></g>");
+    s += '<circle class="lamp" cx="' + (b1.x + b1.w - 12) + '" cy="' + (b1.y + 12) + '" r="5"/>';
+    s += '<text class="stn-lab" x="' + S1.label[0] + '" y="' + S1.label[1] + '"><tspan class="no">1</tspan> · Data Ingestion</text>';
+    s += '<text class="hint" x="' + S1.hint[0] + '" y="' + S1.hint[1] + '">Click to read</text>';
+    s += "</g>";
+
+    /* stations 2–14: the tube crosses each box through its middle */
+    for (let n = 2; n <= LAST; n++){
       const b = L.box[n], st = STATIONS[n], A = L.art(n), lb = L.label(n);
-      s += '<g class="stn" data-n="' + n + '" tabindex="0" role="button" aria-controls="stCall" aria-expanded="false" aria-label="Station ' + n + ": " + esc(st.name.replace(/&/g, "and")) + ', open explanation">';
+      const first = n === 2 || n === 7, end = n === 6 || n === 14;
+      s += stnOpen(n, st.name);
       s += '<rect class="stn-box" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" rx="2"/>';
       if (L.dir === "h"){
-        s += '<rect class="band" x="' + b.x + '" y="' + (b.cy - T / 2) + '" width="' + b.w + '" height="' + T + '"/>';
-        s += '<path class="wall" d="M' + b.x + " " + (b.cy - T / 2) + " H" + (b.x + b.w) + " M" + b.x + " " + (b.cy + T / 2) + " H" + (b.x + b.w) + '"/>';
-        s += '<ellipse class="ring" cx="' + b.x + '" cy="' + b.cy + '" rx="4" ry="' + (T / 2 + 3) + '"/>';
-        if (n !== 6 && n !== 12) s += '<ellipse class="ring" cx="' + (b.x + b.w) + '" cy="' + b.cy + '" rx="4" ry="' + (T / 2 + 3) + '"/>';
+        s += hBand(b.x, b.x + b.w, b.cy, T);
+        if (n !== 7) s += ell(b.x, b.cy, false, T);
+        if (!end) s += ell(b.x + b.w, b.cy, false, T);
+        if (n === 8) s += vBand(L.s8in.x, b.cy + T / 2, b.y + b.h, T) + ell(L.s8in.x, b.y + b.h, true, T);
       } else {
-        s += '<rect class="band" x="' + (b.cx - T / 2) + '" y="' + b.y + '" width="' + T + '" height="' + b.h + '"/>';
-        s += '<path class="wall" d="M' + (b.cx - T / 2) + " " + b.y + " V" + (b.y + b.h) + " M" + (b.cx + T / 2) + " " + b.y + " V" + (b.y + b.h) + '"/>';
-        s += '<ellipse class="ring" cx="' + b.cx + '" cy="' + b.y + '" rx="' + (T / 2 + 3) + '" ry="4"/>';
-        if (n !== 6 && n !== 12) s += '<ellipse class="ring" cx="' + b.cx + '" cy="' + (b.y + b.h) + '" rx="' + (T / 2 + 3) + '" ry="4"/>';
+        s += vBand(b.cx, b.y, b.y + b.h, T);
+        if (n !== 7) s += ell(b.cx, b.y, true, T);
+        if (!end) s += ell(b.cx, b.y + b.h, true, T);
+        if (n === 8) s += hBand(b.cx + T / 2, b.x + b.w, L.s8in.y, T) + ell(b.x + b.w, L.s8in.y, false, T);
       }
       if (n === 6) s += (L.dir === "h" ? '<ellipse class="ring" cx="' + L.pneuRing[0] + '" cy="' + L.pneuRing[1] + '" rx="11" ry="3.5"/>' : '<ellipse class="ring" cx="' + L.pneuRing[0] + '" cy="' + L.pneuRing[1] + '" rx="3.5" ry="11"/>');
-      if (n === 8) s += '<ellipse class="ring" cx="' + L.branchRing[0] + '" cy="' + L.branchRing[1] + '" rx="' + (T / 2 + 3) + '" ry="4"/>';
+      if (n === 9) s += ell(L.branchRing[0], L.branchRing[1], true, T);
       s += '<circle class="lamp" cx="' + (b.x + b.w - 12) + '" cy="' + (b.y + 12) + '" r="5"/>';
       s += '<g class="art art-' + n + '" transform="translate(' + A.x + " " + A.y + ") scale(" + A.s + ')"><g class="inner">' + ART[n] + "</g></g>";
-      const lines = nameLines(st.name, lb.max);
-      s += '<text class="stn-lab" x="' + lb.x + '" y="' + lb.y + '" text-anchor="' + lb.anchor + '"><tspan class="no">' + n + "</tspan> · " + esc(lines[0]) + "</text>";
-      if (lines[1]) s += '<text class="stn-lab" x="' + lb.x + '" y="' + (lb.y + 16) + '" text-anchor="' + lb.anchor + '">' + esc(lines[1]) + "</text>";
+      const lines = nameLines(st.name, lb.max), fs = lb.small ? ' style="font-size:14px"' : "";
+      s += '<text class="stn-lab" x="' + lb.x + '" y="' + lb.y + '" text-anchor="' + lb.anchor + '"' + fs + '><tspan class="no">' + n + "</tspan> · " + esc(lines[0]) + "</text>";
+      if (lines[1]) s += '<text class="stn-lab" x="' + lb.x + '" y="' + (lb.y + (lb.lh || 16)) + '" text-anchor="' + lb.anchor + '"' + fs + ">" + esc(lines[1]) + "</text>";
       s += '<text class="hint" x="' + lb.x + '" y="' + lb.hint + '" text-anchor="' + lb.anchor + '">Click to read</text>';
       s += "</g>";
+      void first;
     }
 
-    /* transfer label, tray, dashboard link, calendar */
     const PL = L.pneuLab;
     s += '<text class="pneu-lab" x="' + PL.x + '" y="' + PL.y + '" text-anchor="' + PL.anchor + '">trained once, reused every run</text>';
     const TR = L.tray, TL = L.trayLab;
     s += '<g class="tray"><rect x="' + TR.x + '" y="' + TR.y + '" width="' + TR.w + '" height="' + TR.h + '"/>';
     TL.lines.forEach((ln, i) => s += '<text class="' + (i ? "" : "t1") + '" x="' + TL.x + '" y="' + (TL.y + i * 15) + '" text-anchor="' + TL.anchor + '">' + ln + "</text>");
     s += "</g>";
-    const D = L.dlink;
-    s += '<a class="dlink" href="' + esc(SITE.dashboardUrl) + '" target="_blank" rel="noopener" aria-label="Open the live dashboard (opens in a new tab)"><text x="' + D.x + '" y="' + D.y + '" text-anchor="' + D.anchor + '">Open dashboard ↗</text></a>';
-    const K = L.cal;
-    s += '<g class="cal" id="cal"><rect x="' + K.x + '" y="' + K.y + '" width="' + K.w + '" height="' + K.h + '"/><rect class="band2" x="' + K.x + '" y="' + K.y + '" width="' + K.w + '" height="11"/>' +
-         '<text id="calText" x="' + (K.x + K.w / 2) + '" y="' + (K.y + K.h - 12) + '" text-anchor="middle">MON</text></g>';
+    const K = L.links;
+    s += '<a class="dlink" href="' + esc(SITE.dashboardUrl) + '" target="_blank" rel="noopener" aria-label="Looker Studio dashboard (opens in a new tab)"><text x="' + K.x + '" y="' + K.y + '" text-anchor="' + K.anchor + '">Looker Studio dashboard ↗</text></a>';
+    s += '<a class="dlink" href="index.html" aria-label="This site (GitHub-hosted): back to the project guide"><text x="' + K.x + '" y="' + (K.y + 18) + '" text-anchor="' + K.anchor + '">This site (GitHub-hosted)</text></a>';
     s += '<g id="coins"></g></svg>';
     host.innerHTML = s;
   }
@@ -1049,7 +1088,6 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
   const stn = n => q('.stn[data-n="' + n + '"]');
   const ctr = n => [L.box[n].cx, L.box[n].cy];
   const artPt = (n, x, y) => { const A = L.art(n); return [A.x + x * A.s, A.y + y * A.s]; };
-
   function el(tag, attrs){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); layer.appendChild(e); return e; }
   function coin(kind, x, y){ const g = el("g", { class:"coin" }); g.innerHTML = '<use href="#' + kind + '"/>'; const c = { el:g, x, y, a:0, r:L.r }; put(c); return c; }
   function put(c){ c.el.setAttribute("transform", "translate(" + c.x.toFixed(1) + " " + c.y.toFixed(1) + ") rotate(" + c.a.toFixed(1) + ")"); }
@@ -1066,142 +1104,138 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
       if (drop && i === P.length - 1) await bounce(c);
     }
   }
-  /* a train of coins along one path; follower k trails k·32px behind the lead */
   async function convoy(coins, P, l0){
     const seg = []; let tot = 0;
     for (let i = 1; i < P.length; i++){ const len = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push([P[i - 1], P[i], tot, len]); tot += len; }
     const at = l => { l = Math.max(0, Math.min(tot, l)); for (const [a, b, s0, len] of seg) if (l <= s0 + len + .01){ const k = len ? (l - s0) / len : 0; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } return P[P.length - 1]; };
     const start = l0 || 0;
     coins.forEach((c, k) => c._l = Math.max(0, start - k * 32));
-    await tween((tot - start) / .24, p => {
+    await tween((tot - start) / .26, p => {
       const l = start + (tot - start) * p;
       coins.forEach((c, k) => { const lk = Math.max(0, l - k * 32), [x, y] = at(lk); c.a += (lk - c._l) / c.r * 57.2958; c._l = lk; c.x = x; c.y = y; put(c); });
     });
   }
-  function clearLayer(){ layer.innerHTML = ""; S.coins = []; S.cart = null; }
+  function clearLayer(){ layer.innerHTML = ""; S.coins = []; S.cart = null; S.receipt = null; }
   function resetMech(){
     host.querySelectorAll(".art .full, .art .lit").forEach(e => e.classList.remove("full", "lit"));
     host.querySelectorAll(".stn.is-reject").forEach(e => e.classList.remove("is-reject"));
-    ["needle", "drawer", "gate", "arm", "ram"].forEach(c => host.querySelectorAll(".art ." + c).forEach(e => { if (c === "needle") e.setAttribute("transform", "rotate(-60 0 14)"); else e.removeAttribute("transform"); }));
+    host.querySelectorAll(".art .needle").forEach(e => e.setAttribute("transform", "rotate(-60 0 14)"));
+    host.querySelectorAll(".art .drawer, .art .gate, .art .arm, .art .ram, .art .g1, .art .g2, .art .vh, .art-7 .inner").forEach(e => e.removeAttribute("transform"));
   }
-  function fillBins(){ host.querySelectorAll(".art-3 .bin").forEach(b => b.classList.add("full")); }
   function placeCart(inside){ const p = inside ? L.cartIn[L.cartIn.length - 1] : L.cartPark; S.cart = coin("cartG", p[0], p[1]); S.cartIn = inside; }
-
-  function setReadout(text, stop){
-    readout.textContent = text; readout.classList.toggle("is-stop", !!stop);
-  }
+  function setReadout(text, stop){ readout.textContent = text; readout.classList.toggle("is-stop", !!stop); }
+  function calText(t){ const c = q(".art-7 .calt"); if (c) c.textContent = t; }
+  const stnOn = (n, on) => { const g = stn(n); if (g) g.classList.toggle("is-active", on); };
   function light(n){
     host.querySelectorAll(".stn.is-active").forEach(g => g.classList.remove("is-active"));
-    const g = stn(n); if (g) g.classList.add("is-active");
-    setReadout(pad(n) + " / 12 · " + STATIONS[n].name);
+    stnOn(n, true);
+    setReadout(pad(n) + " / " + LAST + " · " + STATIONS[n].name);
     if (cardN != null && cardN !== n) showCard(n, false);
   }
 
-  /* Static state for any station: used by Back, Restart, the run toggle, resize and reduced motion */
+  /* Static state for any station: Back, Restart, the run toggle, resize and reduced motion */
   function snap(n, opt){
     abandon(); clearLayer(); resetMech();
     S.cur = n; S.stopped = false;
-    if (n >= 3) fillBins();
-    if (n >= 9 && n <= 12) host.querySelectorAll(".art-9 .slot").forEach(r => r.classList.add("full"));
-    if (n >= 10) q(".art-10 .bulb").classList.add("lit");
-    if (n === 12) q(".art-12 .screen").classList.add("lit");
-    if (n >= 7) placeCart(n >= 10);
+    if (n >= 11) host.querySelectorAll(".art-11 .slot").forEach(r => r.classList.add("full"));
+    if (n >= 12) q(".art-12 .bulb").classList.add("lit");
+    if (n === 14) q(".art-14 .screen").classList.add("lit");
+    if (n >= 7) placeCart(n >= 12);
+    const s0 = L.hopper.slots[0];
     if (REDUCE){
-      for (let k = 1; k <= 12; k++) coin("coinG", ...ctr(k));
+      for (let k = 1; k <= LAST; k++) if (k !== 7) coin("coinG", ...ctr(k));
       L.hopper.slots.forEach(s => coin("coinG", s.x, s.y));
     } else if (n === 0) S.coins = L.hopper.slots.map(s => coin("coinG", s.x, s.y));
-    else if (n === 1){
-      const [x, y] = ctr(1);
-      S.coins = [0, 1, 2, 3].map(k => L.dir === "h" ? coin("coinG", x - k * 32, y) : coin("coinG", x, y - k * 32));
-    } else if (!(opt && opt.noCoin)) S.coins = [coin("coinG", ...ctr(n))];
-    q("#calText").textContent = S.run % 2 ? "THU" : "MON";
+    else if (n === 1){ const [x, y] = ctr(1); S.coins = [0, 1, 2, 3].map(k => coin("coinG", x, y - k * 32)); }
+    else if (n === 7){ if (!(opt && opt.noCoin)) S.coins = [coin("coinG", s0.x, s0.y)]; }
+    else if (!(opt && opt.noCoin)) S.coins = [coin("coinG", ...ctr(n))];
+    calText(S.run % 2 ? "THU" : "MON");
     light(n);
   }
   function abandon(){ ENG.gen++; ENG.tasks = []; S.busy = false; S.looping = false; }
 
-  /* What each station does while the coin is inside it */
+  /* What each station's mechanism does while the coin is inside it */
   async function act(n, c){
     if (c) await settle(c);
     const inner = q(".art-" + n + " .inner");
-    if (n === 1) await tween(700, p => inner.setAttribute("transform", "translate(" + (Math.sin(p * Math.PI * 8) * 3 * (1 - p)).toFixed(2) + " 0)"));
-    else if (n === 2){ const r = q(".art-2 .ram"); await tween(700, p => r.setAttribute("transform", "translate(0 " + (Math.sin(p * Math.PI) * 9).toFixed(2) + ")")); r.removeAttribute("transform"); }
-    else if (n === 3){
-      const bins = [-39, 0, 39].map(x => artPt(3, x, 0)), minis = bins.map(() => { const m = coin("coinG", ...ctr(3)); m.el.setAttribute("opacity", ".9"); return m; });
-      minis.forEach(m => { m.sx = m.x; m.sy = m.y; });
-      await tween(650, p => minis.forEach((m, i) => { const e = 1 - Math.pow(1 - p, 2); m.x = m.sx + (bins[i][0] - m.sx) * e; m.y = m.sy + (bins[i][1] - m.sy) * e - Math.sin(p * Math.PI) * 18; m.el.setAttribute("transform", "translate(" + m.x.toFixed(1) + " " + m.y.toFixed(1) + ") scale(" + (1 - .45 * p).toFixed(2) + ")"); }));
-      fillBins(); minis.forEach(m => m.el.remove()); await wait(200);
-    }
+    if (n === 1){ const vs = host.querySelectorAll(".art-1 .vh"); await tween(800, p => vs.forEach(v => v.setAttribute("transform", "rotate(" + (90 * p).toFixed(1) + ")"))); }
+    else if (n === 2) await tween(700, p => inner.setAttribute("transform", "translate(" + (Math.sin(p * Math.PI * 8) * 3 * (1 - p)).toFixed(2) + " 0)"));
+    else if (n === 3 || n === 10){ const r = q(".art-" + n + " .ram"), d = n === 3 ? 9 : 7; await tween(700, p => r.setAttribute("transform", "translate(0 " + (Math.sin(p * Math.PI) * d).toFixed(2) + ")")); r.removeAttribute("transform"); }
     else if (n === 4){
-      const g1 = q(".art-4 .g1"), g2 = q(".art-4 .g2");
-      await tween(1000, p => { g1.setAttribute("transform", "rotate(" + (220 * p).toFixed(1) + ")"); g2.setAttribute("transform", "rotate(" + (-330 * p).toFixed(1) + ")"); });
+      const g1 = q(".art-4 .g1"), g2 = q(".art-4 .g2"), wk = host.querySelectorAll(".art-4 .wk");
+      await tween(1000, p => { g1.setAttribute("transform", "rotate(" + (220 * p).toFixed(1) + ")"); g2.setAttribute("transform", "rotate(" + (-330 * p).toFixed(1) + ")"); wk.forEach((w, i) => w.classList.toggle("full", p > i / wk.length)); });
+      await wait(150); wk.forEach(w => w.classList.remove("full"));
     }
     else if (n === 5){ const nd = q(".art-5 .needle"); await tween(1000, p => nd.setAttribute("transform", "rotate(" + (-60 + 95 * Math.sin(p * Math.PI * .8)).toFixed(1) + " 0 14)")); }
     else if (n === 6){ const d = q(".art-6 .drawer"); d.setAttribute("transform", "translate(0 7)"); await wait(250); await tween(450, p => d.setAttribute("transform", "translate(0 " + (7 * (1 - p)).toFixed(2) + ")")); d.removeAttribute("transform"); }
-    else if (n === 7){ const f = q(".art-7 .fillp"); f.classList.add("lit"); await wait(800); f.classList.remove("lit"); }
-    else if (n === 8){ const gt = q(".art-8 .gate"); await tween(800, p => gt.setAttribute("transform", "rotate(" + (-35 * Math.sin(p * Math.PI)).toFixed(1) + " -24 13)")); gt.removeAttribute("transform"); }
-    else if (n === 9){ for (const r of host.querySelectorAll(".art-9 .slot")){ r.classList.add("full"); await wait(65); } }
-    else if (n === 10){ q(".art-10 .bulb").classList.add("lit"); const a = q(".art-10 .arm"); await tween(800, p => a.setAttribute("transform", "rotate(" + (40 * Math.sin(p * Math.PI)).toFixed(1) + " 10 14)")); a.removeAttribute("transform"); }
-    else if (n === 11){
-      const [x, y] = artPt(11, 0, 16), rc = el("rect", { class:"receipt", x:x - 12, y, width:24, height:0 }); S.receipt = rc;
-      await tween(700, p => rc.setAttribute("height", (16 * p).toFixed(1)));
-    }
-    else if (n === 12){ q(".art-12 .screen").classList.add("lit"); const b = q(".art-12 .bars"); await tween(600, p => b.setAttribute("transform", "translate(0 " + (Math.sin(p * Math.PI) * -3).toFixed(2) + ")")); b.removeAttribute("transform"); }
-    else await wait(600);
+    else if (n === 8){ const f = q(".art-8 .fillp"); f.classList.add("lit"); await wait(800); f.classList.remove("lit"); }
+    else if (n === 9){ const gt = q(".art-9 .gate"); await tween(800, p => gt.setAttribute("transform", "rotate(" + (-35 * Math.sin(p * Math.PI)).toFixed(1) + " -24 13)")); gt.removeAttribute("transform"); }
+    else if (n === 11){ for (const r of host.querySelectorAll(".art-11 .slot")){ r.classList.add("full"); await wait(60); } }
+    else if (n === 12){ q(".art-12 .bulb").classList.add("lit"); const a = q(".art-12 .arm"); await tween(800, p => a.setAttribute("transform", "rotate(" + (40 * Math.sin(p * Math.PI)).toFixed(1) + " 10 14)")); a.removeAttribute("transform"); }
+    else if (n === 13){ const [x, y] = artPt(13, 0, 16), rc = el("rect", { class:"receipt", x:x - 12, y, width:24, height:0 }); S.receipt = rc; await tween(700, p => rc.setAttribute("height", (16 * p).toFixed(1))); }
+    else if (n === 14){ q(".art-14 .screen").classList.add("lit"); const b = q(".art-14 .bars"); await tween(600, p => b.setAttribute("transform", "translate(0 " + (Math.sin(p * Math.PI) * -3).toFixed(2) + ")")); b.removeAttribute("transform"); }
+    else await wait(500);
   }
+  /* 7 · Scheduled Trigger: the calendar card inside the station flips */
   async function flip(label){
-    const g = q("#cal"), t = q("#calText"), K = L.cal, cy = K.y + K.h / 2;
-    await tween(200, p => g.setAttribute("transform", "translate(0 " + cy + ") scale(1 " + (1 - p).toFixed(3) + ") translate(0 " + (-cy) + ")"));
-    t.textContent = label;
-    await tween(200, p => g.setAttribute("transform", "translate(0 " + cy + ") scale(1 " + p.toFixed(3) + ") translate(0 " + (-cy) + ")"));
+    const g = q(".art-7 .inner");
+    await tween(200, p => g.setAttribute("transform", "translate(0 -2) scale(1 " + (1 - p).toFixed(3) + ") translate(0 2)"));
+    calText(label);
+    await tween(200, p => g.setAttribute("transform", "translate(0 -2) scale(1 " + p.toFixed(3) + ") translate(0 2)"));
     g.removeAttribute("transform");
   }
   async function hopperOut(c, to){ const x0 = c.x, y0 = c.y; await tween(480, p => { const e = p * p; c.x = x0 + (to[0] - x0) * e; c.y = y0 + (to[1] - y0) * e; c.a += 5; put(c); }); }
-  async function weeklyCoin(kind){
-    const s0 = L.hopper.slots[0], c = coin(kind, s0.x, s0.y);
-    await hopperOut(c, L.inB);
-    await travel(c, L.pipeB.concat([ctr(7)]));
-    return c;
+  /* Weekly path: from the hopper, through 1 · Data Ingestion, along the side pipe into 8 · Data Retrieval */
+  async function intoRetrieval(c){
+    await hopperOut(c, L.outlet);
+    await travel(c, L.drop1);
+    stnOn(1, true); await settle(c); await wait(450); stnOn(1, false);
+    await travel(c, L.toS8.concat([ctr(8)]), .5);
   }
 
   /* One step forward, animated */
   async function advance(){
-    if (S.stopped) snap(7);
-    const from = S.cur, to = from === 12 ? 7 : from + 1;
+    if (S.stopped) snap(8);
+    const from = S.cur, to = from === LAST ? 7 : from + 1;
     S.busy = true; S.from = from; S.target = to;
-    if (REDUCE){ if (from === 12) S.run++; snap(to); return; }
+    if (REDUCE){ if (from === LAST) S.run++; snap(to); return; }
     host.querySelectorAll(".stn.is-active").forEach(g => g.classList.remove("is-active"));
-    setReadout(pad(to) + " / 12 · " + STATIONS[to].name);
+    setReadout(pad(to) + " / " + LAST + " · " + STATIONS[to].name);
     let c = S.coins[0];
     if (from === 0){
-      await Promise.all(S.coins.map((k, i) => wait(i * 140).then(() => hopperOut(k, L.inA))));
-      await convoy(S.coins, [L.inA].concat(L.pipeA, [ctr(1)]), 0);
+      await Promise.all(S.coins.map((k, i) => wait(i * 140).then(() => hopperOut(k, L.outlet))));
+      await convoy(S.coins, [L.outlet].concat(L.drop1), 0);
     } else if (from === 1){
-      const back = L.back1, d0 = Math.hypot(ctr(1)[0] - back[0], ctr(1)[1] - back[1]);
-      await convoy(S.coins, [[ctr(1)[0] - (L.dir === "h" ? 96 : 0), ctr(1)[1] - (L.dir === "v" ? 96 : 0)], ctr(1), ctr(2)], 96);
+      const [x, y] = ctr(1);
+      await convoy(S.coins, [[x, y - 96], [x, y]].concat(L.toS2, [ctr(2)]), 96);
       const [lead, ...rest] = S.coins;
       await Promise.all(rest.map(k => { const x0 = k.x, y0 = k.y; return tween(320, p => { k.x = x0 + (lead.x - x0) * p; k.y = y0 + (lead.y - y0) * p; put(k); k.el.setAttribute("opacity", 1 - p); }).then(() => k.el.remove()); }));
-      S.coins = [lead]; c = lead; void d0;
+      S.coins = [lead]; c = lead;
     } else if (from >= 2 && from <= 5) await travel(c, [ctr(to)]);
     else if (from === 6){
       if (c) await fade(c, 0);
       const k = coin("cartG", ...L.pneu[0]); await travel(k, L.pneu.slice(1, -1).concat([L.cartPark]), .3); S.cart = k; S.cartIn = false;
-      S.run = 0; await flip("MON");
-      c = await weeklyCoin("coinG"); S.coins = [c];
-    } else if (from >= 7 && from <= 9) await travel(c, [ctr(to)]);
-    else if (from === 10) await travel(c, [ctr(11)]);
-    else if (from === 11){
-      const rc = S.receipt, [tx, ty] = artPt(12, 0, 0);
-      const coinGo = travel(c, [ctr(12)]);
+      S.run = 0; light(7); await flip("MON");
+      const s0 = L.hopper.slots[0]; S.coins = [coin("coinG", s0.x, s0.y)];
+      S.cur = 7; S.busy = false; return;
+    } else if (from === 7){ await intoRetrieval(c); }
+    else if (from >= 8 && from <= 10) await travel(c, [ctr(to)]);
+    else if (from === 11){ await travel(c, [ctr(12)]); }
+    else if (from === 12) await travel(c, [ctr(13)]);
+    else if (from === 13){
+      const rc = S.receipt, [tx, ty] = artPt(14, 0, 0);
+      const coinGo = travel(c, [ctr(14)]);
       if (rc){ const x0 = +rc.getAttribute("x"), y0 = +rc.getAttribute("y"); await tween(900, p => { const e = 1 - Math.pow(1 - p, 3); rc.setAttribute("x", (x0 + (tx - 12 - x0) * e).toFixed(1)); rc.setAttribute("y", (y0 + (ty - 8 - y0) * e).toFixed(1)); }); rc.remove(); S.receipt = null; }
       await coinGo;
-    } else if (from === 12){
+    } else if (from === LAST){
       if (c) await fade(c, 0);
-      host.querySelectorAll(".art-9 .slot.full").forEach(r => r.classList.remove("full"));
-      q(".art-10 .bulb").classList.remove("lit"); q(".art-12 .screen").classList.remove("lit");
-      S.run++; await flip(S.run % 2 ? "THU" : "MON");
-      c = await weeklyCoin("coinG"); S.coins = [c];
+      host.querySelectorAll(".art-11 .slot.full").forEach(r => r.classList.remove("full"));
+      q(".art-12 .bulb").classList.remove("lit"); q(".art-14 .screen").classList.remove("lit");
+      S.run++; light(7); await flip(S.run % 2 ? "THU" : "MON");
+      const s0 = L.hopper.slots[0]; S.coins = [coin("coinG", s0.x, s0.y)];
+      S.cur = 7; S.busy = false; return;
     }
-    if (to === 10 && S.cart && !S.cartIn){ await travel(S.cart, L.cartIn, .25); S.cartIn = true; }
+    if (to === 12 && S.cart && !S.cartIn){ await travel(S.cart, L.cartIn, .25); S.cartIn = true; }
     S.cur = to; light(to);
     await act(to, S.coins[0]);
     S.busy = false;
@@ -1214,10 +1248,7 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     readout.setAttribute("aria-live", S.playing ? "off" : "polite");
   }
   function pause(){ S.playing = false; ENG.hold = true; setPlayUI(); }
-  function play(){
-    if (S.stopped) snap(7);
-    S.playing = true; ENG.hold = false; setPlayUI(); wake(); loop();
-  }
+  function play(){ if (S.stopped) snap(8); S.playing = true; ENG.hold = false; setPlayUI(); wake(); loop(); }
   async function loop(){
     if (S.looping) return; S.looping = true; const g = ENG.gen;
     while (S.playing && g === ENG.gen){
@@ -1234,11 +1265,7 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     if (S.busy){ snap(S.target); return; }
     ENG.hold = false; wake(); advance().then(() => { if (!S.playing) ENG.hold = true; });
   }
-  function back(){
-    pause();
-    const at = S.busy ? S.from : S.cur;
-    snap(S.busy ? at : Math.max(0, at - 1));
-  }
+  function back(){ pause(); const at = S.busy ? S.from : S.cur; snap(S.busy ? at : Math.max(0, at - 1)); }
   function restart(){ pause(); closeCard(false); S.run = 0; setStart("train", false); snap(0); }
   function setStart(which, jump){
     S.start = which;
@@ -1246,18 +1273,20 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     bWeek.setAttribute("aria-pressed", which === "week" ? "true" : "false");
     if (jump){ pause(); closeCard(false); S.run = 0; snap(which === "train" ? 0 : 7); }
   }
+  const STOP_MSG = "Run stopped at Validation: invalid value, nothing published";
   async function badCoin(){
     pause(); snap(7, { noCoin:true });
-    if (REDUCE){ stn(8).classList.add("is-reject"); light(8); S.stopped = true; setReadout("Run stopped: invalid value, nothing published", true); return; }
+    if (REDUCE){ stn(9).classList.add("is-reject"); light(9); S.cur = 9; S.stopped = true; setReadout(STOP_MSG, true); return; }
     S.busy = true; ENG.hold = false; wake();
-    setReadout("07 / 12 · " + STATIONS[7].name);
-    const b = await weeklyCoin("coinBad"); S.coins = [b];
-    light(7); await act(7, b);
-    await travel(b, [ctr(8)]); light(8); stn(8).classList.add("is-reject");
+    const s0 = L.hopper.slots[0], b = coin("coinBad", s0.x, s0.y); S.coins = [b];
+    setReadout("08 / " + LAST + " · " + STATIONS[8].name);
+    await intoRetrieval(b);
+    light(8); await act(8, b);
+    await travel(b, [ctr(9)]); light(9); stn(9).classList.add("is-reject");
     await settle(b); await wait(450);
     await travel(b, L.reject);
-    S.cur = 8; S.stopped = true; S.busy = false; ENG.hold = true;
-    setReadout("Run stopped: invalid value, nothing published", true);
+    S.cur = 9; S.stopped = true; S.busy = false; ENG.hold = true;
+    setReadout(STOP_MSG, true);
   }
   bPlay.addEventListener("click", () => S.playing ? pause() : play());
   bStep.addEventListener("click", step);
@@ -1279,23 +1308,20 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     else if (e.key === "Escape" && cardN != null){ e.stopPropagation(); closeCard(true); }
   });
 
-  /* ---------- Explanation panel: opens on click, sits in the page below the machine (never over other text) ---------- */
+  /* ---------- Explanation panel: opens on click, sits in the page below the machine ---------- */
   let cardN = null;
-  function clearLeader(){}
-  function placeCard(){}
   function showCard(n, focus){
     const s = STATIONS[n];
     cardN = n;
     call.innerHTML = '<div class="call-body"><div class="call-head">' +
-      '<h3 tabindex="-1" id="stCallH"><span class="no">' + pad(n) + " / 12</span>" + esc(s.name) + "</h3>" +
+      '<h3 tabindex="-1" id="stCallH"><span class="no">' + pad(n) + " / " + LAST + "</span>" + esc(s.name) + "</h3>" +
       '<div class="call-nav" role="group" aria-label="Move between stations">' +
         '<button type="button" class="btn ctl" data-go="prev"' + (n === 0 ? " disabled" : "") + ' aria-label="Previous station">‹ Previous</button>' +
-        '<button type="button" class="btn ctl" data-go="next"' + (n === 12 ? " disabled" : "") + ' aria-label="Next station">Next ›</button>' +
+        '<button type="button" class="btn ctl" data-go="next"' + (n === LAST ? " disabled" : "") + ' aria-label="Next station">Next ›</button>' +
         '<button type="button" class="btn ctl" data-go="close" aria-label="Close explanation">× Close</button>' +
       "</div></div>" + stationBody(s) +
-      (n === 12 ? '<a class="btn btn-sm" href="' + esc(SITE.dashboardUrl) + '" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>' : "") + "</div>";
-    /* Previous / Next read the neighbouring station and bring the coin there */
-    const go = (d, which) => { pause(); snap(Math.max(0, Math.min(12, n + d))); const b = call.querySelector('[data-go="' + which + '"]'); (b && !b.disabled ? b : call.querySelector("h3")).focus({ preventScroll:true }); };
+      (n === LAST ? '<a class="btn btn-sm" href="' + esc(SITE.dashboardUrl) + '" target="_blank" rel="noopener">Open the Looker Studio dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>' : "") + "</div>";
+    const go = (d, which) => { pause(); snap(Math.max(0, Math.min(LAST, n + d))); const b = call.querySelector('[data-go="' + which + '"]'); (b && !b.disabled ? b : call.querySelector("h3")).focus({ preventScroll:true }); };
     call.querySelector('[data-go="prev"]').addEventListener("click", () => go(-1, "prev"));
     call.querySelector('[data-go="next"]').addEventListener("click", () => go(1, "next"));
     call.querySelector('[data-go="close"]').addEventListener("click", () => closeCard(true));
@@ -1303,12 +1329,8 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     call.hidden = false;
     requestAnimationFrame(() => call.classList.add("is-on"));
     if (focus){
-      /* bring the panel into view (only as far as needed), then hand it keyboard focus */
       const r = call.getBoundingClientRect(), vb = window.innerHeight - 12;
-      if (r.bottom > vb){
-        const dy = Math.min(r.bottom - vb, r.top - (hdrH() + 12));
-        if (dy > 0) window.scrollBy({ top:dy, behavior:REDUCE ? "auto" : "smooth" });
-      }
+      if (r.bottom > vb){ const dy = Math.min(r.bottom - vb, r.top - (hdrH() + 12)); if (dy > 0) window.scrollBy({ top:dy, behavior:REDUCE ? "auto" : "smooth" }); }
       call.querySelector("h3").focus({ preventScroll:true });
     }
   }
@@ -1321,14 +1343,9 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     call.hidden = true;
     if (returnFocus){
       const g = stn(n);
-      if (g){
-        const r = g.getBoundingClientRect();
-        if (r.top < hdrH() + 8 || r.bottom > window.innerHeight) g.scrollIntoView({ block:"center", behavior:REDUCE ? "auto" : "smooth" });
-        g.focus({ preventScroll:true });
-      }
+      if (g){ const r = g.getBoundingClientRect(); if (r.top < hdrH() + 8 || r.bottom > window.innerHeight) g.scrollIntoView({ block:"center", behavior:REDUCE ? "auto" : "smooth" }); g.focus({ preventScroll:true }); }
     }
   }
-
   function bind(){
     host.querySelectorAll(".stn").forEach(g => {
       const n = +g.dataset.n;
@@ -1346,7 +1363,7 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     L = m === "wide" ? layoutWide() : layoutStack();
     draw(L); layer = q("#coins"); bind();
     const keep = cardN;
-    snap(S.stopped ? 7 : S.cur);
+    snap(S.stopped ? 8 : S.cur);
     if (keep != null) showCard(keep, false);
   }
 
@@ -1356,8 +1373,7 @@ function stationHead(s, tag){ return "<" + tag + '><span class="no">' + String(s
     new IntersectionObserver(es => es.forEach(e => { ENG.visible = e.isIntersecting; if (ENG.visible) wake(); }), { threshold:.12 }).observe(host);
   } else { ENG.visible = true; }
   let rt = 0;
-  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { render(false); if (cardN != null) placeCard(); }, 150); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (cardN != null) placeCard(); });
+  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => render(false), 150); });
 })();
 
 /* ===== Broadsheet bar charts (inline SVG drawn at true pixel width) ===== */
