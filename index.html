@@ -302,7 +302,8 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
       </ul>
       <div class="nav-actions">
         <a class="btn btn-accent btn-sm" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener"><span class="long">Open live dashboard</span><span class="short">Dashboard</span> <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
-        <a class="btn btn-sm" data-link="repo" href="#" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="repo" href="https://github.com/acarannessa-hub/usd-php-forecasting" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="notebooks" href="https://drive.google.com/drive/folders/1u7Rbr_zubeBBR0J0KZIy9fc-qcDmptxM?usp=sharing" target="_blank" rel="noopener"><span class="long">Colab notebooks</span><span class="short">Notebooks</span> <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
       </div>
     </div>
 </nav>
@@ -541,7 +542,8 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
     <div class="foot-act">
       <div class="foot-btns">
         <a class="btn btn-sm" data-link="dashboard" href="https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28" target="_blank" rel="noopener">Open live dashboard <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
-        <a class="btn btn-sm" data-link="repo" href="#" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="repo" href="https://github.com/acarannessa-hub/usd-php-forecasting" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
+        <a class="btn btn-sm" data-link="notebooks" href="https://drive.google.com/drive/folders/1u7Rbr_zubeBBR0J0KZIy9fc-qcDmptxM?usp=sharing" target="_blank" rel="noopener">Colab notebooks <span aria-hidden="true">↗</span><span class="sr-only">(opens in a new tab)</span></a>
       </div>
       <a class="foot-next" href="system.html">Next: System &amp; results <span aria-hidden="true">→</span></a>
     </div>
@@ -557,7 +559,8 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
    ========================================================================== */
 const SITE = {
   dashboardUrl: "https://lookerstudio.google.com/reporting/ae6eb215-30c2-4af8-bb89-00f1449b9f28",
-  repoUrl: "https://github.com/wwjaredd/usd-php_webdash",
+  repoUrl: "https://github.com/acarannessa-hub/usd-php-forecasting",
+  notebooksUrl: "https://drive.google.com/drive/folders/1u7Rbr_zubeBBR0J0KZIy9fc-qcDmptxM?usp=sharing",
   defenseDate: "December 7, 2026",
   team: "COGNATE Group 2", members: "Acar, Annessa, Catilo, Neil T., De Castro, Joshua Gabriel M., Delen, John M., Gonzales, Kelly D-Angelo B., Hernandez, Christian Gabriel D., Larios, Djohn Jared F., Marasigan, Brent Dale A., Rabano, Aljay Neeson E., Villapando, Brandon Ace B.",
   course: "CpEE 403 Cognate Elective 3 (Data Mining)", school: "Batangas State University, Alangilan"
@@ -569,6 +572,7 @@ const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 (function bindSite(){
   document.querySelectorAll("[data-site]").forEach(el => { const v = SITE[el.dataset.site]; if (v !== undefined) el.textContent = v; });
   document.querySelectorAll('[data-link="dashboard"]').forEach(a => a.href = SITE.dashboardUrl);
+  document.querySelectorAll('[data-link="notebooks"]').forEach(a => a.href = SITE.notebooksUrl);
   const repoOk = /^https?:\/\//.test(SITE.repoUrl);
   document.querySelectorAll('[data-link="repo"]').forEach(a => {
     if (repoOk) a.href = SITE.repoUrl;
