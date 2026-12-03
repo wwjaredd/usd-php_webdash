@@ -352,25 +352,28 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
       <div class="full ph-grid">
         <div class="ph">
           <h3>Problem statement</h3>
-          <p>[Problem statement – to be added]</p>
+          <p>The USD/PHP rate shapes the cost of imports and foreign-currency transactions in the Philippines, yet weekly moves are hard to predict. This study tests whether LSTM models, 
+             given past rates and a few economic indicators, forecast next week's closing rate better than a naive rule that repeats the latest rate.</p>
         </div>
         <div class="ph">
           <h3>Objectives</h3>
           <ol>
-            <li>[Objective 1 – to be added]</li>
-            <li>[Objective 2 – to be added]</li>
-            <li>[Objective 3 – to be added]</li>
-            <li>[Objective 4 – to be added]</li>
-            <li>[Objective 5 – to be added]</li>
+            <li>Collect, clean and align rates and indicators</li>
+            <li>Build a naive baseline and six LSTM models</li>
+            <li>Evaluate all seven; explain with SHAP and LIM</li>
+            <li>Find the best LSTM and test if features help</li>
+            <li>Deploy an automated forecasting dashboard</li>
           </ol>
         </div>
         <div class="ph">
           <h3>Scope</h3>
-          <p>[Scope and delimitations – to be added]</p>
+          <p>USD/PHP only, forecasting the last valid rate of the next Monday–Sunday week. 
+             517 weeks of data (October 2016 to August 2026), one naive baseline and six LSTMs with a 12-week lookback, and a 346/75/77-week chronological split. Weekly runs reuse the trained models; there is no automatic retraining.</p>
         </div>
         <div class="ph">
           <h3>Significance</h3>
-          <p>[Significance of the study – to be added]</p>
+          <p>For analysts and researchers, evidence on whether the selected indicators improve LSTM forecasts. 
+             For businesses and individuals, a supplementary view of short-term moves, not a guaranteed prediction. For students and developers, an end-to-end pipeline and an honest test against a simple benchmark.</p>
         </div>
       </div>
     </div>
