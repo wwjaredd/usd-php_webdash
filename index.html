@@ -172,6 +172,9 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
 .foot-id{grid-column:1/7;font-size:1rem;color:var(--muted)}
 .foot-id strong{display:block;color:var(--ink);font-family:var(--f-display);font-weight:600;font-size:1.5rem;margin-bottom:6px}
 .foot-id p{margin:0 0 .3em}
+.members{list-style:disc;margin:.2em 0 .7em;padding-left:1.2em;columns:2;column-gap:2em}
+.members li{margin:0 0 .15em;break-inside:avoid;padding-left:.15em}
+.members li::marker{color:var(--accent)}
 .foot-act{grid-column:7/13;display:flex;flex-direction:column;align-items:flex-end;gap:18px}
 .foot-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .foot-next{font-family:var(--f-display);font-weight:600;font-size:clamp(1.625rem,1rem + 1.4vw,2.5rem);line-height:1.1;text-decoration:none;color:var(--ink);
@@ -220,6 +223,8 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
 .hero .dek{font-size:clamp(1.25rem,1rem + .55vw,1.6875rem);line-height:1.45;max-width:36ch;margin-bottom:1.1em}
 .byline{margin-top:clamp(24px,4vh,44px);font-size:.86em;color:var(--muted);max-width:70ch;padding-top:.8em;border-top:1px solid var(--rule)}
 .byline b{color:var(--ink);font-weight:500}
+.byline p{margin:0}
+.byline .members{max-width:44em}
 /* Invitation block: points to the live numbers instead of repeating them */
 .invite{max-width:760px;margin:clamp(24px,4vh,48px) 0 clamp(20px,3vh,32px);padding:18px 0 22px;border-top:4px double var(--ink);border-bottom:1px solid var(--ink)}
 .invite h2{margin:0 0 .5em;font:700 0.75rem/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase;color:var(--teal-deep);max-width:none}
@@ -287,7 +292,7 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
   <div class="masthead">
     <div class="wrap">
       <p class="mast-name"><b>The Peso Ledger</b> · <span>USD/PHP Weekly Forecaster</span></p>
-      <p class="mast-issue">Vol. 1 · Defense edition · <span data-site="defenseDate">[defense date]</span></p>
+      <p class="mast-issue">Vol. 1 · Defense edition · <span data-site="defenseDate">December 7, 2026</span></p>
     </div>
   </div>
   <div class="double-rule" aria-hidden="true"></div>
@@ -336,7 +341,11 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
           </div>
         </div>
 
-        <p class="byline"><b data-site="team">COGNATE Group 2</b> – <span data-site="members">Acar, Annessa, Catilo, Neil T., De Castro, Joshua Gabriel M., Delen, John M., Gonzales, Kelly D-Angelo B., Hernandez, Christian Gabriel D., Larios, Djohn Jared F., Marasigan, Brent Dale A., Rabano, Aljay Neeson E., Villapando, Brandon Ace B.</span> · <span data-site="course">CpEE 403 Cognate Elective 3 (Data Mining)</span> · <span data-site="school">Batangas State University, Alangilan</span></p>
+        <div class="byline">
+          <p><b data-site="team">COGNATE Group 2</b></p>
+          <ul class="members" data-site="members" aria-label="Members"><li>Acar, Annessa</li><li>Catilo, Neil T.</li><li>De Castro, Joshua Gabriel M.</li><li>Delen, John M.</li><li>Gonzales, Kelly D-Angelo B.</li><li>Hernandez, Christian Gabriel D.</li><li>Larios, Djohn Jared F.</li><li>Marasigan, Brent Dale A.</li><li>Rabano, Aljay Neeson E.</li><li>Villapando, Brandon Ace B.</li></ul>
+          <p><span data-site="course">CpEE 403 Cognate Elective 3 (Data Mining)</span> · <span data-site="school">Batangas State University, Alangilan</span></p>
+        </div>
       </div>
     </div>
   </section>
@@ -535,9 +544,9 @@ h3{font-size:clamp(1.5rem,1rem + .8vw,2rem);line-height:1.15;letter-spacing:-.00
   <div class="wrap grid foot-grid">
     <div class="foot-id">
       <strong><span data-site="team">COGNATE Group 2</span></strong>
-      <p data-site="members">Acar, Annessa</p>
+      <ul class="members" data-site="members" aria-label="Members"><li>Acar, Annessa</li><li>Catilo, Neil T.</li><li>De Castro, Joshua Gabriel M.</li><li>Delen, John M.</li><li>Gonzales, Kelly D-Angelo B.</li><li>Hernandez, Christian Gabriel D.</li><li>Larios, Djohn Jared F.</li><li>Marasigan, Brent Dale A.</li><li>Rabano, Aljay Neeson E.</li><li>Villapando, Brandon Ace B.</li></ul>
       <p><span data-site="course">CpEE 403 Cognate Elective 3 (Data Mining)</span> · <span data-site="school">Batangas State University, Alangilan</span></p>
-      <p class="mono" data-site="defenseDate">[defense date]</p>
+      <p class="mono" data-site="defenseDate">December 7, 2026</p>
     </div>
     <div class="foot-act">
       <div class="foot-btns">
@@ -562,7 +571,18 @@ const SITE = {
   repoUrl: "https://github.com/acarannessa-hub/usd-php-forecasting",
   notebooksUrl: "https://drive.google.com/drive/folders/1u7Rbr_zubeBBR0J0KZIy9fc-qcDmptxM?usp=sharing",
   defenseDate: "December 7, 2026",
-  team: "COGNATE Group 2", members: "Acar, Annessa, Catilo, Neil T., De Castro, Joshua Gabriel M., Delen, John M., Gonzales, Kelly D-Angelo B., Hernandez, Christian Gabriel D., Larios, Djohn Jared F., Marasigan, Brent Dale A., Rabano, Aljay Neeson E., Villapando, Brandon Ace B.",
+  team: "COGNATE Group 2", members: [
+    "Acar, Annessa",
+    "Catilo, Neil T.",
+    "De Castro, Joshua Gabriel M.",
+    "Delen, John M.",
+    "Gonzales, Kelly D-Angelo B.",
+    "Hernandez, Christian Gabriel D.",
+    "Larios, Djohn Jared F.",
+    "Marasigan, Brent Dale A.",
+    "Rabano, Aljay Neeson E.",
+    "Villapando, Brandon Ace B."
+  ],
   course: "CpEE 403 Cognate Elective 3 (Data Mining)", school: "Batangas State University, Alangilan"
 };
 
@@ -570,7 +590,11 @@ const SITE = {
 const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 (function bindSite(){
-  document.querySelectorAll("[data-site]").forEach(el => { const v = SITE[el.dataset.site]; if (v !== undefined) el.textContent = v; });
+  document.querySelectorAll("[data-site]").forEach(el => {
+    const v = SITE[el.dataset.site]; if (v === undefined) return;
+    if (Array.isArray(v)) el.replaceChildren(...v.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+    else el.textContent = v;
+  });
   document.querySelectorAll('[data-link="dashboard"]').forEach(a => a.href = SITE.dashboardUrl);
   document.querySelectorAll('[data-link="notebooks"]').forEach(a => a.href = SITE.notebooksUrl);
   const repoOk = /^https?:\/\//.test(SITE.repoUrl);
