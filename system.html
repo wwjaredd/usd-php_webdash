@@ -557,17 +557,14 @@ dd .term-card,li .term-card{font-size:.95rem}
     </header>
     <div class="grid">
       <ol class="main limits">
-        <li><div><strong>Inflation is matched by calendar month in training.</strong><p>Inflation figures come out weeks after the month ends, so the backtests of the inflation models may use values that were not yet published on the forecast date. The live pipeline already aligns them by release date.</p></div></li>
-        <li><div><strong>One chronological split.</strong><p>All results come from a single 346/75/77-week train, validation and test split, and the model highlighted on the dashboard was picked using test metrics. Another split could rank the models differently.</p></div></li>
-        <li><div><strong>Six Diebold-Mariano tests, no multiple-comparison correction.</strong><p>Each LSTM was compared with the naive baseline at the 5% level without adjusting for running six tests. Since no model was significantly better than the baseline, the correction would not change the conclusions.</p></div></li>
-        <li><div><strong>A small training set and one lookback length.</strong><p>The models learned from only 346 twelve-week windows, and the 12-week lookback was kept fixed, so other window lengths might forecast better.</p></div></li>
-        <li><div><strong>Few live weeks scored so far.</strong><p>The weekly pipeline started recently, so live accuracy rests on only a handful of forecasts and is not yet a reliable measure.</p></div></li>
-        <li><div><strong>Three sources are updated manually in Google Sheets.</strong><p>USD/PHP, Philippine inflation and U.S. inflation have no free public API. A late or mistyped entry delays or stops the run, although the data guards keep wrong values from being published.</p></div></li>
-        <li><div><strong>No news or policy events in the inputs.</strong><p>The models see only past rates and the selected indicators, so sudden moves driven by central-bank decisions or news, like the four worst weeks above, are not anticipated.</p></div></li>
+        <li><div><strong>Inflation data timing.</strong><p>Training gave each week the inflation figure for the month it ended in, although that figure is only published the following month. This may make the backtests of Models 3, 4 and 6 slightly optimistic, but the effect is likely small: inflation got under 1% of the SHAP attribution in Models 3 and 4. The live pipeline uses only published values.</p></div></li>
+        <li><div><strong>Single test period.</strong><p>The models were tested on one 77-week period (weeks ending 9 Mar 2025 to 23 Aug 2026), while USD/PHP rose from about ₱57 to ₱62 and every model underestimated it. Results may differ when the rate is falling or stable.</p></div></li>
+        <li><div><strong>Model selection based on test results.</strong><p>Validation and test rankings disagreed across configurations, so Model 2 was picked for the dashboard by its average test rank. Its reported test performance is therefore not fully independent and may overstate future accuracy.</p></div></li>
+        <li><div><strong>Limited training data and lookback window.</strong><p>The training set had only 346 weekly windows, which may limit what the LSTMs can learn, and every model used a fixed 12-week lookback.</p></div></li>
+        <li><div><strong>Manual data updates.</strong><p>USD/PHP, Philippine inflation and U.S. inflation have no free public API, so they are entered by hand in Google Sheets. Late or wrong entries can affect scheduled runs, although validation checks keep incorrect results from being published.</p></div></li>
+        <li><div><strong>No model retraining after deployment.</strong><p>The models were trained once. New weeks are used as forecast inputs but not added to training, so accuracy may decline if exchange-rate behavior changes.</p></div></li>
+        <li><div><strong>Limited input variables.</strong><p>The models see only past rates and the selected indicators, so they cannot account for economic news, central-bank decisions or global market events that cause sudden moves.</p></div></li>
       </ol>
-      <div class="aside">
-        <p class="note"><span class="n">3</span>How many live weeks have been scored so far is on dashboard page B, Model Accuracy.</p>
-      </div>
     </div>
   </section>
   <!-- 04e RECOMMENDATIONS -->
@@ -580,13 +577,18 @@ dd .term-card,li .term-card{font-size:.95rem}
     </header>
     <div class="grid">
       <ol class="main limits">
-        <li><div><strong>Align inflation by release date.</strong><p>Rebuild the training set with vintage data, the value that was actually public on each forecast date, as the live pipeline already does.</p></div></li>
-        <li><div><strong>Use rolling-origin evaluation.</strong><p>Test the models over several moving train and test windows (Liu et al., 2026), and choose models on validation data only or with nested validation.</p></div></li>
-        <li><div><strong>Report live accuracy after 26 weeks.</strong><p>Keep the pipeline running and publish live accuracy once at least 26 weeks of forecasts have been scored.</p></div></li>
-        <li><div><strong>Automate the manual sources.</strong><p>Replace the Google Sheets updates with scheduled downloads of the BSP spreadsheets or an official or paid data API, and alert the team when a source has not been updated.</p></div></li>
-        <li><div><strong>Try more models and features.</strong><p>Compare against ARIMA, GRU and gradient-boosting models, and test interest-rate differentials or remittance data as candidate features.</p></div></li>
-        <li><div><strong>Forecast changes, not levels.</strong><p>Predict weekly changes or returns instead of the rate itself, and test lookback lengths other than 12 weeks.</p></div></li>
+        <li><div><strong>Continued live performance monitoring.</strong><p>Keep the pipeline running and compare live accuracy with the naive baseline. The dashboard treats the live record as too early to judge until 8 weeks are scored; report a formal comparison once at least 26 weeks are available.</p></div></li>
+        <li><div><strong>Automated data retrieval and alerts.</strong><p>Collect data automatically from official sources such as the BSP spreadsheets instead of updating Google Sheets by hand, and send an alert when an expected update is late.</p></div></li>
+        <li><div><strong>Proper inflation data alignment.</strong><p>Make each week use only the inflation data available at that time, so the historical evaluation matches the live pipeline.</p></div></li>
+        <li><div><strong>Improved model evaluation.</strong><p>Choose the dashboard model on validation data only, or with nested validation, and test all models over several periods with rolling-origin evaluation (Liu et al., 2026) to see whether a model is consistently better.</p></div></li>
+        <li><div><strong>Automated periodic retraining.</strong><p>Add scheduled retraining to the GitHub Actions pipeline, for example monthly when enough new data is available, so the models learn from recent weeks.</p></div></li>
+        <li><div><strong>Testing other lookback windows.</strong><p>Evaluate shorter and longer lookbacks such as 4, 8, 26 and 52 weeks, and report the trade-off that longer windows leave fewer training samples.</p></div></li>
+        <li><div><strong>Forecasting weekly changes instead of levels.</strong><p>Predict the weekly change or return and convert it back to a rate. Level forecasts tend to lag a trend, which matches the underestimation seen in the rising test period (Butt et al., 2026).</p></div></li>
+        <li><div><strong>Other models and indicators.</strong><p>Compare the LSTM with ARIMA, GRU and gradient-boosting models, and test interest-rate differentials, remittances and markers for BSP or U.S. Federal Reserve policy weeks.</p></div></li>
       </ol>
+      <div class="aside">
+        <p class="note"><span class="n">3</span>How many live weeks have been scored so far is on dashboard page B, Model Accuracy.</p>
+      </div>
     </div>
   </section>
 </main>
